@@ -27,7 +27,9 @@ static const uint8_t MAX_NO_RESPONSE_COUNT = 10;
 static const uint16_t ANT_BMS_SERVICE_UUID = 0xFFE0;
 static const uint16_t ANT_BMS_CHARACTERISTIC_UUID = 0xFFE1;  // Handle 0x10
 
-static const uint16_t MAX_RESPONSE_SIZE = 192;
+// Largest possible frame: 6 header bytes + 255 data bytes + 2 CRC + 4 extra header bytes + 255 extra bytes + 2 CRC +
+// 2 end bytes
+static const uint16_t MAX_RESPONSE_SIZE = 526;
 // Smallest possible frame: 6 header bytes + 0 data bytes + 2 CRC + 2 end bytes
 static const uint16_t MIN_RESPONSE_SIZE = 10;
 
@@ -35,6 +37,19 @@ static const uint8_t ANT_PKT_START_1 = 0x7E;
 static const uint8_t ANT_PKT_START_2 = 0xA1;
 static const uint8_t ANT_PKT_END_1 = 0xAA;
 static const uint8_t ANT_PKT_END_2 = 0x55;
+
+// Response frame layouts
+//
+// Plain frame:
+//   0x7E 0xA1 function addr_lo addr_hi data_len data... crc_lo crc_hi 0xAA 0x55
+//
+// Frame with extra section (appended by some firmware versions, e.g. to device info and settings responses):
+//   0x7E 0xA1 function addr_lo addr_hi data_len data... crc_lo crc_hi
+//   0xFF status 0x00 extra_len extra... extra_crc_lo extra_crc_hi 0xAA 0x55
+//
+// The first CRC covers bytes 1 ... 5 + data_len, the extra CRC covers the extra section header and data.
+// The extra section is a position marker of the BMS (last served address, page, group). It isn't used.
+static const uint8_t ANT_EXTRA_SECTION_START = 0xFF;
 
 static const uint8_t ANT_FRAME_TYPE_STATUS = 0x11;
 static const uint8_t ANT_FRAME_TYPE_DEVICE_INFO = 0x12;
@@ -431,46 +446,64 @@ void AntBmsBle::assemble(const uint8_t *data, uint16_t length) {
 
   this->frame_buffer_.insert(this->frame_buffer_.end(), data, data + length);
 
-  // The end of frame must be detected by the full two-byte terminal sequence
-  // (0xAA 0x55), not just the trailing 0x55. ASCII payload bytes such as the
-  // 'U' (0x55) inside the software version string would otherwise be mistaken
-  // for the end of frame when a BLE notification chunk happens to end on them,
-  // leading to a truncated buffer being parsed as a complete frame.
-  if (this->frame_buffer_.size() >= MIN_RESPONSE_SIZE &&
-      this->frame_buffer_[this->frame_buffer_.size() - 2] == ANT_PKT_END_1 &&
-      this->frame_buffer_.back() == ANT_PKT_END_2) {
-    const uint8_t *raw = &this->frame_buffer_[0];
+  if (this->frame_buffer_.size() < MIN_RESPONSE_SIZE)
+    return;
 
-    uint8_t function = raw[2];
-    uint16_t data_len = raw[5];
-    uint16_t frame_len = 6 + data_len + 4;
-    // It looks like the data_len value of the device info frame is wrong
-    if (frame_len != this->frame_buffer_.size() && function != ANT_FRAME_TYPE_DEVICE_INFO) {
-      ESP_LOGW(TAG, "Invalid frame length");
-      this->frame_buffer_.clear();
-      return;
-    }
-
-    // Guard against a wrong data_len causing out-of-bounds access into frame_buffer_.
-    if (frame_len > this->frame_buffer_.size()) {
-      ESP_LOGW(TAG, "Computed frame_len (%u) exceeds buffer (%zu), discarding", frame_len, this->frame_buffer_.size());
-      this->frame_buffer_.clear();
-      return;
-    }
-
-    uint16_t computed_crc = crc16(raw + 1, frame_len - 5);
-    uint16_t remote_crc = uint16_t(raw[frame_len - 3]) << 8 | (uint16_t(raw[frame_len - 4]) << 0);
-    if (computed_crc != remote_crc) {
-      ESP_LOGW(TAG, "CRC Check failed! %04X != %04X", computed_crc, remote_crc);
-      this->frame_buffer_.clear();
-      return;
-    }
-
-    std::vector<uint8_t> data(this->frame_buffer_.begin(), this->frame_buffer_.end());
-
-    this->on_ant_bms_ble_data_(function, data);
+  const uint8_t *raw = &this->frame_buffer_[0];
+  if (raw[0] != ANT_PKT_START_1 || raw[1] != ANT_PKT_START_2) {
+    ESP_LOGW(TAG, "Invalid frame start, discarding");
     this->frame_buffer_.clear();
+    return;
   }
+
+  // The frame length follows from the data length and, if present, the extra section length. The end of frame
+  // must not be detected by looking for 0xAA 0x55 alone: ASCII payload bytes such as the 'U' (0x55) inside the
+  // software version string can end a BLE notification chunk as well (issue #172).
+  uint16_t data_len = raw[5];
+  uint16_t frame_len = 6 + data_len + 4;
+  if (this->frame_buffer_.size() < frame_len)
+    return;
+
+  bool has_extra_section = raw[8 + data_len] == ANT_EXTRA_SECTION_START;
+  if (has_extra_section) {
+    if (this->frame_buffer_.size() < 12u + data_len)
+      return;
+    frame_len = 6 + data_len + 2 + 4 + raw[11 + data_len] + 4;
+    if (this->frame_buffer_.size() < frame_len)
+      return;
+  }
+
+  if (this->frame_buffer_.size() != frame_len || raw[frame_len - 2] != ANT_PKT_END_1 ||
+      raw[frame_len - 1] != ANT_PKT_END_2) {
+    ESP_LOGW(TAG, "Invalid frame length");
+    this->frame_buffer_.clear();
+    return;
+  }
+
+  uint16_t computed_crc = crc16(raw + 1, 5 + data_len);
+  uint16_t remote_crc = uint16_t(raw[7 + data_len]) << 8 | (uint16_t(raw[6 + data_len]) << 0);
+  if (computed_crc != remote_crc) {
+    ESP_LOGW(TAG, "CRC Check failed! %04X != %04X", computed_crc, remote_crc);
+    this->frame_buffer_.clear();
+    return;
+  }
+
+  std::vector<uint8_t> frame(this->frame_buffer_.begin(), this->frame_buffer_.end());
+  this->frame_buffer_.clear();
+
+  if (has_extra_section) {
+    uint16_t extra_computed_crc = crc16(frame.data() + 8 + data_len, frame_len - 12 - data_len);
+    uint16_t extra_remote_crc = uint16_t(frame[frame_len - 3]) << 8 | (uint16_t(frame[frame_len - 4]) << 0);
+    if (extra_computed_crc != extra_remote_crc) {
+      ESP_LOGW(TAG, "Extra section CRC Check failed! %04X != %04X", extra_computed_crc, extra_remote_crc);
+      return;
+    }
+
+    // Strip the extra section, the frame handlers expect the plain layout
+    frame.erase(frame.begin() + 8 + data_len, frame.end() - 2);
+  }
+
+  this->on_ant_bms_ble_data_(frame[2], frame);
 }
 
 #ifdef USE_ESP32

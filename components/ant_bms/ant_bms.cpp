@@ -26,6 +26,21 @@ static const uint8_t MAX_NO_RESPONSE_COUNT = 5;
 
 static const uint8_t ANT_PKT_START_1 = 0x7E;
 static const uint8_t ANT_PKT_START_2 = 0xA1;
+static const uint8_t ANT_PKT_END_1 = 0xAA;
+static const uint8_t ANT_PKT_END_2 = 0x55;
+
+// Response frame layouts
+//
+// Plain frame:
+//   0x7E 0xA1 function addr_lo addr_hi data_len data... crc_lo crc_hi 0xAA 0x55
+//
+// Frame with extra section (appended by some firmware versions, e.g. to device info and settings responses):
+//   0x7E 0xA1 function addr_lo addr_hi data_len data... crc_lo crc_hi
+//   0xFF status 0x00 extra_len extra... extra_crc_lo extra_crc_hi 0xAA 0x55
+//
+// The first CRC covers bytes 1 ... 5 + data_len, the extra CRC covers the extra section header and data.
+// The extra section is a position marker of the BMS (last served address, page, group). It isn't used.
+static const uint8_t ANT_EXTRA_SECTION_START = 0xFF;
 
 static const uint8_t ANT_FRAME_TYPE_STATUS = 0x11;
 static const uint8_t ANT_FRAME_TYPE_DEVICE_INFO = 0x12;
@@ -364,18 +379,47 @@ bool AntBms::parse_ant_bms_byte_(uint8_t byte) {
   if (at < 6)
     return true;
 
-  uint16_t frame_len = 6 + raw[5] + 4;
+  uint16_t data_len = raw[5];
+
+  // Byte 8 + data_len: start of the frame end (0xAA) or of the extra section (0xFF)
+  if (at < 8 + data_len)
+    return true;
+
+  uint16_t frame_len = 6 + data_len + 4;
+  bool has_extra_section = raw[8 + data_len] == ANT_EXTRA_SECTION_START;
+  if (has_extra_section) {
+    if (at < 11 + data_len)
+      return true;
+    frame_len = 6 + data_len + 2 + 4 + raw[11 + data_len] + 4;
+  } else if (raw[8 + data_len] != ANT_PKT_END_1) {
+    ESP_LOGW(TAG, "Invalid frame end");
+    return false;
+  }
 
   if (at < frame_len - 1)
     return true;
 
+  if (raw[frame_len - 2] != ANT_PKT_END_1 || raw[frame_len - 1] != ANT_PKT_END_2) {
+    ESP_LOGW(TAG, "Invalid frame end");
+    return false;
+  }
+
   uint8_t function = raw[2];
 
-  uint16_t computed_crc = crc16(raw + 1, frame_len - 5);
-  uint16_t remote_crc = uint16_t(raw[frame_len - 3]) << 8 | (uint16_t(raw[frame_len - 4]) << 0);
+  uint16_t computed_crc = crc16(raw + 1, 5 + data_len);
+  uint16_t remote_crc = uint16_t(raw[7 + data_len]) << 8 | (uint16_t(raw[6 + data_len]) << 0);
   if (computed_crc != remote_crc) {
     ESP_LOGW(TAG, "CRC check failed! 0x%04X != 0x%04X", computed_crc, remote_crc);
     return false;
+  }
+
+  if (has_extra_section) {
+    uint16_t extra_computed_crc = crc16(raw + 8 + data_len, frame_len - 12 - data_len);
+    uint16_t extra_remote_crc = uint16_t(raw[frame_len - 3]) << 8 | (uint16_t(raw[frame_len - 4]) << 0);
+    if (extra_computed_crc != extra_remote_crc) {
+      ESP_LOGW(TAG, "Extra section CRC check failed! 0x%04X != 0x%04X", extra_computed_crc, extra_remote_crc);
+      return false;
+    }
   }
 
   for (size_t i = 0; i <= (size_t) at; i += 100) {
@@ -385,6 +429,10 @@ bool AntBms::parse_ant_bms_byte_(uint8_t byte) {
   }
 
   std::vector<uint8_t> data(this->rx_buffer_.begin(), this->rx_buffer_.begin() + frame_len);
+  if (has_extra_section) {
+    // Strip the extra section, the frame handlers expect the plain layout
+    data.erase(data.begin() + 8 + data_len, data.end() - 2);
+  }
 
   this->on_ant_bms_data_(function, data);
 
