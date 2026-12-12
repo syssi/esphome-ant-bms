@@ -168,8 +168,8 @@ class TestButtonConstants:
 
 class TestSelectConstants:
     def test_settings_registers_count(self):
-        assert len(ant_select.SETTINGS_REGISTERS) == 56
-        assert len(ble_select.SETTINGS_REGISTERS) == 56
+        assert len(ant_select.SETTINGS_REGISTERS) == 99
+        assert len(ble_select.SETTINGS_REGISTERS) == 99
 
     def test_settings_registers_addresses_are_unique(self):
         addresses = list(ant_select.SETTINGS_REGISTERS.keys())

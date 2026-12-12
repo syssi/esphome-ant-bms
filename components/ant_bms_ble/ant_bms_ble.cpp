@@ -289,6 +289,7 @@ struct SettingsRegister {
   const char *name;
   float scale;
   const char *unit;
+  bool is_signed{false};
 };
 static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x0000, "CellOvervoltageProtection", 0.001f, "V"},
@@ -315,6 +316,26 @@ static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x002e, "PackUndervoltageWarningRecovery", 0.1f, "V"},
     {0x0030, "CellVoltageDifferenceWarning", 0.001f, "V"},
     {0x0032, "CellVoltageDifferenceWarningRecovery", 0.001f, "V"},
+    {0x0038, "BatteryChargeOverTemperatureProtection", 1.0f, "°C", true},
+    {0x003a, "BatteryChargeOverTemperatureRecovery", 1.0f, "°C", true},
+    {0x003c, "BatteryDischargeOverTemperatureProtection", 1.0f, "°C", true},
+    {0x003e, "BatteryDischargeOverTemperatureRecovery", 1.0f, "°C", true},
+    {0x0040, "MosfetOverTemperatureProtection", 1.0f, "°C", true},
+    {0x0042, "MosfetOverTemperatureRecovery", 1.0f, "°C", true},
+    {0x0044, "BatteryChargeUnderTemperatureProtection", 1.0f, "°C", true},
+    {0x0046, "BatteryChargeUnderTemperatureRecovery", 1.0f, "°C", true},
+    {0x0048, "BatteryDischargeUnderTemperatureProtection", 1.0f, "°C", true},
+    {0x004a, "BatteryDischargeUnderTemperatureRecovery", 1.0f, "°C", true},
+    {0x004c, "BatteryChargeOverTemperatureWarning", 1.0f, "°C", true},
+    {0x004e, "BatteryChargeOverTemperatureWarningRecovery", 1.0f, "°C", true},
+    {0x0050, "BatteryDischargeOverTemperatureWarning", 1.0f, "°C", true},
+    {0x0052, "BatteryDischargeOverTemperatureWarningRecovery", 1.0f, "°C", true},
+    {0x0054, "MosfetOverTemperatureWarning", 1.0f, "°C", true},
+    {0x0056, "MosfetOverTemperatureWarningRecovery", 1.0f, "°C", true},
+    {0x0058, "BatteryChargeUnderTemperatureWarning", 1.0f, "°C", true},
+    {0x005a, "BatteryChargeUnderTemperatureWarningRecovery", 1.0f, "°C", true},
+    {0x005c, "BatteryDischargeUnderTemperatureWarning", 1.0f, "°C", true},
+    {0x005e, "BatteryDischargeUnderTemperatureWarningRecovery", 1.0f, "°C", true},
     {0x0068, "ChargeOvercurrentProtection", 0.1f, "A"},
     {0x006a, "ChargeOvercurrentProtectionDelay", 1.0f, "s"},
     {0x006c, "DischargeOvercurrentProtection", 0.1f, "A"},
@@ -337,13 +358,36 @@ static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x0096, "BalancingChargingCurrent", 0.1f, "A"},
     {0x0098, "CellType", 1.0f, ""},
     {0x009a, "CellNumber", 1.0f, "S"},
-    {0x009c, "CellInternalResistanceCalibration", 1.0f, "mOhm"},
+    {0x009c, "CellInternalResistanceCalibration", 0.1f, "mOhm"},
     {0x009e, "ShutdownVoltage", 0.001f, "V"},
     {0x00a0, "RequestChargeCurrent", 0.1f, "A"},
-    {0x00a2, "NominalCapacity", 1.0f, "Ah"},
-    {0x00a6, "RemainingCapacity", 1.0f, "Ah"},
-    {0x00aa, "TotalCycleCapacity", 1.0f, "Ah"},
+    {0x00a2, "NominalCapacity", 0.000001f, "Ah"},
+    {0x00a6, "RemainingCapacity", 0.000001f, "Ah"},
+    {0x00aa, "TotalCycleCapacity", 0.000001f, "Ah"},
+    {0x00ae, "CellVoltageAt100PercentSoc", 0.001f, "V"},
+    {0x00b0, "CellVoltageAt90PercentSoc", 0.001f, "V"},
+    {0x00b2, "CellVoltageAt80PercentSoc", 0.001f, "V"},
+    {0x00b4, "CellVoltageAt70PercentSoc", 0.001f, "V"},
+    {0x00b6, "CellVoltageAt60PercentSoc", 0.001f, "V"},
+    {0x00b8, "CellVoltageAt50PercentSoc", 0.001f, "V"},
+    {0x00ba, "CellVoltageAt40PercentSoc", 0.001f, "V"},
+    {0x00bc, "CellVoltageAt30PercentSoc", 0.001f, "V"},
+    {0x00be, "CellVoltageAt20PercentSoc", 0.001f, "V"},
+    {0x00c0, "CellVoltageAt10PercentSoc", 0.001f, "V"},
+    {0x00c2, "CellVoltageAt0PercentSoc", 0.001f, "V"},
     {0x00c4, "StateOfChargeMethod", 1.0f, ""},
+    {0x012a, "CurrentSensorRange", 0.1f, "A"},
+    {0x012c, "NoCurrentStandbyTime", 1.0f, "s"},
+    {0x0130, "StaticCurrentConsumption", 0.1f, "mA"},
+    {0x0132, "TemperatureSensorMask", 1.0f, ""},
+    {0x0134, "StartCurrent", 1.0f, "A"},
+    {0x0136, "SystemReferenceVoltage", 0.001f, "V"},
+    {0x0138, "PackVoltageConversionParameter", 1.0f, ""},
+    {0x013c, "ForbidDischargeTime", 1.0f, "min"},
+    {0x013e, "ForbidChargeTime", 1.0f, "min"},
+    {0x0140, "AllowDischargeTime", 1.0f, "min"},
+    {0x0142, "AllowChargeTime", 1.0f, "min"},
+    {0x0148, "AutoShutdownTime", 1.0f, "h"},
     {0x017a, "TireLength", 1.0f, "mm"},
     {0x017c, "PulseValue", 1.0f, ""},
     {0x017e, "SecondaryModuleNum", 1.0f, ""},
@@ -883,7 +927,12 @@ void AntBmsBle::on_settings_data_(const std::vector<uint8_t> &data) {
   for (const auto &p : SETTINGS_REGISTERS) {
     if (p.address != address)
       continue;
-    float value = (data_len == 4 ? ant_get_32bit(6) : ant_get_16bit(6)) * p.scale;
+    uint32_t raw = data_len == 4 ? ant_get_32bit(6) : ant_get_16bit(6);
+    if (raw == (data_len == 4 ? 0xFFFFFFFF : 0xFFFF)) {
+      ESP_LOGI(TAG, "  %s: not configured", p.name);
+      return;
+    }
+    float value = (p.is_signed && data_len != 4) ? (int16_t) raw * p.scale : raw * p.scale;
     ESP_LOGI(TAG, "  %s: %.3f %s", p.name, value, p.unit);
     return;
   }

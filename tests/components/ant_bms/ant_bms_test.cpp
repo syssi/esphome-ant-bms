@@ -715,6 +715,17 @@ INSTANTIATE_TEST_SUITE_P(AllRegisters, AntBmsSettingsTest, ::testing::ValuesIn(S
 
 // -- Settings response decoding -----------------------------------------------
 
+TEST(AntBmsSettingsResponseTest, SignedAndUnconfiguredResponsesDoNotCrash) {
+  TestableAntBms bms;
+  binary_sensor::BinarySensor online;
+  bms.set_online_status_binary_sensor(&online);
+
+  bms.on_ant_bms_data(SETTINGS_RESP_NEGATIVE_TEMPERATURE);
+  bms.on_ant_bms_data(SETTINGS_RESP_NOT_CONFIGURED);
+
+  EXPECT_TRUE(online.state);
+}
+
 TEST(AntBmsSettingsResponseTest, CellOvervoltageProtectionResponseDoesNotCrash) {
   TestableAntBms bms;
   bms.on_ant_bms_data(SETTINGS_RESP_CELL_HIGH_PROTECT);
