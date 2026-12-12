@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <cmath>
 #include "common.h"
 #include "frames_14s.h"
 
@@ -175,6 +176,26 @@ TEST(AntBmsOldBleStatusDataTest, MosfetStatus) {
 TEST(AntBmsOldBleStatusDataTest, NullSensorsDoNotCrash) {
   TestableAntBmsOldBle bms;
   bms.assemble(STATUS_FRAME_14S.data(), STATUS_FRAME_14S.size());
+}
+
+// ── Invalid cell count ────────────────────────────────────────────────────────
+
+TEST(AntBmsOldBleStatusDataTest, TooManyCellsIgnored) {
+  TestableAntBmsOldBle bms;
+  sensor::Sensor total;
+  bms.set_total_voltage_sensor(&total);
+
+  std::vector<uint8_t> frame = STATUS_FRAME_14S;
+  frame[123] = 0xFF;
+  // Recompute the checksum (sum of bytes 4...137, big endian) so the frame passes assemble().
+  uint16_t checksum = 0;
+  for (size_t i = 4; i < frame.size() - 2; i++)
+    checksum += frame[i];
+  frame[frame.size() - 2] = checksum >> 8;
+  frame[frame.size() - 1] = checksum >> 0;
+  bms.assemble(frame.data(), frame.size());
+
+  EXPECT_TRUE(std::isnan(total.state));
 }
 
 }  // namespace esphome::ant_bms_old_ble::testing

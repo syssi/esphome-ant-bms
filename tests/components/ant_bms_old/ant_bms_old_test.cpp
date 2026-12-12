@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <cmath>
 #include "common.h"
 #include "frames_8s.h"
 
@@ -165,6 +166,20 @@ TEST(AntBmsOldStatusDataTest, BatteryStrings) {
 TEST(AntBmsOldStatusDataTest, NullSensorsDoNotCrash) {
   TestableAntBmsOld bms;
   bms.on_ant_bms_old_data(STATUS_FRAME_8S);
+}
+
+// ── Invalid cell count ───────────────────────────────────────────────────────
+
+TEST(AntBmsOldStatusDataTest, TooManyCellsIgnored) {
+  TestableAntBmsOld bms;
+  sensor::Sensor total;
+  bms.set_total_voltage_sensor(&total);
+
+  std::vector<uint8_t> frame = STATUS_FRAME_8S;
+  frame[123] = 33;
+  bms.on_ant_bms_old_data(frame);
+
+  EXPECT_TRUE(std::isnan(total.state));
 }
 
 }  // namespace esphome::ant_bms_old::testing

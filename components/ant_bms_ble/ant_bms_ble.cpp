@@ -386,8 +386,14 @@ void AntBmsBle::on_status_data_(const std::vector<uint8_t> &data) {
   ESP_LOGI(TAG, "Status frame (%zu bytes):", data.size());
   log_hex_chunked(TAG, data.data(), data.size());
 
-  if (data.size() != (6 + data[5] + 4)) {
+  if (data.size() < 6 || data.size() != (6 + data[5] + 4)) {
     ESP_LOGW(TAG, "Skipping status frame because of invalid length");
+    return;
+  }
+
+  if (data[8] > 4 || data[9] > 32 || data.size() < 112 + 2 * (size_t(data[8]) + data[9])) {
+    ESP_LOGW(TAG, "Skipping status frame because of invalid cell (%d) or temperature sensor (%d) count", data[9],
+             data[8]);
     return;
   }
 

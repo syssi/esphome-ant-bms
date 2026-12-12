@@ -343,6 +343,65 @@ TEST(AntBmsBleAssembleGuardTest, DeviceInfoFrameWithInflatedDataLenDoesNotCrash)
 
 // ── Null sensors do not crash ─────────────────────────────────────────────────
 
+// Bytes 8 (temperature sensors) and 9 (cells) define the frame layout. Frames whose counts would
+// overflow the sensor arrays or the buffer must be rejected even if their CRC is valid.
+static std::vector<uint8_t> status_frame_with_counts(uint8_t temperature_sensors, uint8_t cells) {
+  std::vector<uint8_t> frame = STATUS_FRAME_16S;
+  frame[8] = temperature_sensors;
+  frame[9] = cells;
+  uint16_t crc = TestableAntBmsBle::crc16(frame.data() + 1, frame.size() - 5);
+  frame[frame.size() - 4] = crc >> 0;
+  frame[frame.size() - 3] = crc >> 8;
+  return frame;
+}
+
+TEST(AntBmsBleStatusDataTest, TooManyCellsIgnored) {
+  TestableAntBmsBle bms;
+  sensor::Sensor total, strings;
+  bms.set_total_voltage_sensor(&total);
+  bms.set_battery_strings_sensor(&strings);
+
+  auto frame = status_frame_with_counts(2, 0xFF);
+  bms.assemble(frame.data(), frame.size());
+
+  EXPECT_TRUE(std::isnan(total.state));
+  EXPECT_TRUE(std::isnan(strings.state));
+}
+
+TEST(AntBmsBleStatusDataTest, TooManyTemperatureSensorsIgnored) {
+  TestableAntBmsBle bms;
+  sensor::Sensor total;
+  bms.set_total_voltage_sensor(&total);
+
+  auto frame = status_frame_with_counts(5, 16);
+  bms.assemble(frame.data(), frame.size());
+
+  EXPECT_TRUE(std::isnan(total.state));
+}
+
+TEST(AntBmsBleStatusDataTest, CountsExceedingFrameLengthIgnored) {
+  TestableAntBmsBle bms;
+  sensor::Sensor total;
+  bms.set_total_voltage_sensor(&total);
+
+  // 32 cells and 4 temperature sensors need 180 bytes, the frame has 152.
+  auto frame = status_frame_with_counts(4, 32);
+  bms.assemble(frame.data(), frame.size());
+
+  EXPECT_TRUE(std::isnan(total.state));
+}
+
+TEST(AntBmsBleStatusDataTest, RecomputedCrcFrameStillParsed) {
+  TestableAntBmsBle bms;
+  sensor::Sensor total;
+  bms.set_total_voltage_sensor(&total);
+
+  auto frame = status_frame_with_counts(2, 16);
+  bms.assemble(frame.data(), frame.size());
+
+  EXPECT_NEAR(total.state, 52.84f, 0.01f);
+}
+
 TEST(AntBmsBleStatusDataTest, NullSensorsDoNotCrash) {
   TestableAntBmsBle bms;
   bms.assemble(STATUS_FRAME_16S.data(), STATUS_FRAME_16S.size());

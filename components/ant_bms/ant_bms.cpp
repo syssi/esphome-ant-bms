@@ -293,6 +293,12 @@ void AntBms::on_status_data_(const std::vector<uint8_t> &data) {
     return;
   }
 
+  if (data[8] > 4 || data[9] > 32 || data.size() < 112 + 2 * (size_t(data[8]) + data[9])) {
+    ESP_LOGW(TAG, "Skipping status frame because of invalid cell (%d) or temperature sensor (%d) count", data[9],
+             data[8]);
+    return;
+  }
+
   // Status request
   // -> 0x7e 0xa1 0x01 0x00 0x00 0xbe 0x18 0x55 0xaa 0x55
   //

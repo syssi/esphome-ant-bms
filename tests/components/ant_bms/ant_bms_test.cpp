@@ -301,6 +301,48 @@ TEST(AntBmsStatusDataTest, ShortStatusFrameIgnored) {
   EXPECT_TRUE(std::isnan(total.state));
 }
 
+// Bytes 8 (temperature sensors) and 9 (cells) define the frame layout. Frames whose counts would
+// overflow the sensor arrays or the buffer must be rejected.
+static std::vector<uint8_t> status_frame_with_counts(uint8_t temperature_sensors, uint8_t cells) {
+  std::vector<uint8_t> frame = STATUS_FRAME_16S;
+  frame[8] = temperature_sensors;
+  frame[9] = cells;
+  return frame;
+}
+
+TEST(AntBmsStatusDataTest, TooManyCellsIgnored) {
+  TestableAntBms bms;
+  sensor::Sensor total, strings;
+  bms.set_total_voltage_sensor(&total);
+  bms.set_battery_strings_sensor(&strings);
+
+  bms.on_ant_bms_data(status_frame_with_counts(2, 0xFF));
+
+  EXPECT_TRUE(std::isnan(total.state));
+  EXPECT_TRUE(std::isnan(strings.state));
+}
+
+TEST(AntBmsStatusDataTest, TooManyTemperatureSensorsIgnored) {
+  TestableAntBms bms;
+  sensor::Sensor total;
+  bms.set_total_voltage_sensor(&total);
+
+  bms.on_ant_bms_data(status_frame_with_counts(5, 16));
+
+  EXPECT_TRUE(std::isnan(total.state));
+}
+
+TEST(AntBmsStatusDataTest, CountsExceedingFrameLengthIgnored) {
+  TestableAntBms bms;
+  sensor::Sensor total;
+  bms.set_total_voltage_sensor(&total);
+
+  // 32 cells and 4 temperature sensors need 180 bytes, the frame has 152.
+  bms.on_ant_bms_data(status_frame_with_counts(4, 32));
+
+  EXPECT_TRUE(std::isnan(total.state));
+}
+
 TEST(AntBmsDeviceInfoTest, ShortDeviceInfoFrameIgnored) {
   TestableAntBms bms;
   text_sensor::TextSensor model;
