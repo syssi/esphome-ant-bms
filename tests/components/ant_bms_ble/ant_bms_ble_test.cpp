@@ -173,6 +173,29 @@ TEST(AntBmsBleStatusDataTest, MosfetStatus) {
   EXPECT_FALSE(balancer.state);
 }
 
+TEST(AntBmsBleStatusDataTest, MosfetStatusByteOrder) {
+  // The discharge MOSFET status comes first: switching discharging off changes byte 82, not byte 83.
+  TestableAntBmsBle bms;
+  text_sensor::TextSensor charge_txt, discharge_txt;
+  sensor::Sensor charge_code, discharge_code;
+  TestableSwitch charging, discharging;
+  bms.set_charge_mosfet_status_text_sensor(&charge_txt);
+  bms.set_discharge_mosfet_status_text_sensor(&discharge_txt);
+  bms.set_charge_mosfet_status_code_sensor(&charge_code);
+  bms.set_discharge_mosfet_status_code_sensor(&discharge_code);
+  bms.set_charging_switch(&charging);
+  bms.set_discharging_switch(&discharging);
+
+  bms.assemble(STATUS_FRAME_16S_DISCHARGE_OFF.data(), STATUS_FRAME_16S_DISCHARGE_OFF.size());
+
+  EXPECT_EQ(discharge_txt.state, "Manually turned off");
+  EXPECT_FLOAT_EQ(discharge_code.state, 15.0f);
+  EXPECT_FALSE(discharging.state);
+  EXPECT_EQ(charge_txt.state, "On");
+  EXPECT_FLOAT_EQ(charge_code.state, 1.0f);
+  EXPECT_TRUE(charging.state);
+}
+
 // ── Battery status ────────────────────────────────────────────────────────────
 
 TEST(AntBmsBleStatusDataTest, BatteryStatus) {
