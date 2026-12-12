@@ -192,6 +192,10 @@ sensor:
       name: "accumulated charging time"
     balanced_cell_bitmask:
       name: "balanced cell bitmask"
+    remaining_charging_time:
+      name: "remaining charging time"
+    remaining_discharging_time:
+      name: "remaining discharging time"
 
 text_sensor:
   - platform: ant_bms

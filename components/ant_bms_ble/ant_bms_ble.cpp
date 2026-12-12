@@ -724,8 +724,18 @@ void AntBmsBle::on_status_data_(const std::vector<uint8_t> &data) {
   this->publish_state_(this->total_charging_time_formatted_text_sensor_,
                        format_total_runtime_(raw_total_charging_time));
 
-  // 148   2  0x35 0xE2              CRC
-  // 150   2  0xAA 0x55              End of frame
+  // Newer firmware versions append four more fields. The remaining times are computed by the BMS.
+  if (data[5] < 118 + offset) {
+    return;
+  }
+
+  // 152   4  0x00 0x00 0x00 0x00    Charging time (newChTime, unknown meaning)               s
+  // 156   4  0x00 0x00 0x00 0x00    Charging time interval (chTimeInterval, unknown meaning) s
+  // 160   2  0x00 0x00              Remaining charging time                                  min
+  this->publish_state_(this->remaining_charging_time_sensor_, ant_get_16bit(120 + offset) * 1.0f);
+
+  // 162   2  0x00 0x00              Remaining discharging time                               min
+  this->publish_state_(this->remaining_discharging_time_sensor_, ant_get_16bit(122 + offset) * 1.0f);
 }
 
 void AntBmsBle::on_device_info_data_(const std::vector<uint8_t> &data) {
@@ -843,6 +853,8 @@ void AntBmsBle::publish_device_unavailable_() {
   this->publish_state_(total_discharging_time_sensor_, NAN);
   this->publish_state_(total_charging_time_sensor_, NAN);
   this->publish_state_(balanced_cell_bitmask_sensor_, NAN);
+  this->publish_state_(remaining_charging_time_sensor_, NAN);
+  this->publish_state_(remaining_discharging_time_sensor_, NAN);
 
   for (auto &temperature : this->temperatures_) {
     this->publish_state_(temperature.temperature_sensor_, NAN);
@@ -919,6 +931,8 @@ void AntBmsBle::dump_config() {  // NOLINT(google-readability-function-size,read
   LOG_SENSOR("", "Total Discharging Time", this->total_discharging_time_sensor_);
   LOG_SENSOR("", "Total Charging Time", this->total_charging_time_sensor_);
   LOG_SENSOR("", "Balanced Cell Bitmask", this->balanced_cell_bitmask_sensor_);
+  LOG_SENSOR("", "Remaining Charging Time", this->remaining_charging_time_sensor_);
+  LOG_SENSOR("", "Remaining Discharging Time", this->remaining_discharging_time_sensor_);
 
   LOG_TEXT_SENSOR("", "Discharge Mosfet Status", this->discharge_mosfet_status_text_sensor_);
   LOG_TEXT_SENSOR("", "Charge Mosfet Status", this->charge_mosfet_status_text_sensor_);

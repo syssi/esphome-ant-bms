@@ -6,6 +6,7 @@ from esphome.const import (
     CONF_POWER,
     DEVICE_CLASS_BATTERY,
     DEVICE_CLASS_CURRENT,
+    DEVICE_CLASS_DURATION,
     DEVICE_CLASS_EMPTY,
     DEVICE_CLASS_POWER,
     DEVICE_CLASS_TEMPERATURE,
@@ -17,6 +18,7 @@ from esphome.const import (
     UNIT_AMPERE,
     UNIT_CELSIUS,
     UNIT_EMPTY,
+    UNIT_MINUTE,
     UNIT_PERCENT,
     UNIT_SECOND,
     UNIT_VOLT,
@@ -54,6 +56,8 @@ CONF_TOTAL_CHARGING_CAPACITY = "total_charging_capacity"
 CONF_TOTAL_DISCHARGING_TIME = "total_discharging_time"
 CONF_TOTAL_CHARGING_TIME = "total_charging_time"
 CONF_BALANCED_CELL_BITMASK = "balanced_cell_bitmask"
+CONF_REMAINING_CHARGING_TIME = "remaining_charging_time"
+CONF_REMAINING_DISCHARGING_TIME = "remaining_discharging_time"
 
 ICON_CURRENT_DC = "mdi:current-dc"
 ICON_BATTERY_STRINGS = "mdi:car-battery"
@@ -71,6 +75,8 @@ ICON_TOTAL_CHARGING_CAPACITY = "mdi:battery-plus"
 ICON_TOTAL_DISCHARGING_TIME = "mdi:timer-outline"
 ICON_TOTAL_CHARGING_TIME = "mdi:timer-outline"
 ICON_BALANCED_CELL_BITMASK = "mdi:battery-sync"
+ICON_REMAINING_CHARGING_TIME = "mdi:battery-clock"
+ICON_REMAINING_DISCHARGING_TIME = "mdi:battery-clock-outline"
 
 ICON_MIN_CELL_VOLTAGE = "mdi:battery-minus-outline"
 ICON_MAX_CELL_VOLTAGE = "mdi:battery-plus-outline"
@@ -256,6 +262,20 @@ SENSOR_DEFS = {
         "icon": ICON_BALANCED_CELL_BITMASK,
         "accuracy_decimals": 0,
         "device_class": DEVICE_CLASS_EMPTY,
+        "state_class": STATE_CLASS_MEASUREMENT,
+    },
+    CONF_REMAINING_CHARGING_TIME: {
+        "unit_of_measurement": UNIT_MINUTE,
+        "icon": ICON_REMAINING_CHARGING_TIME,
+        "accuracy_decimals": 0,
+        "device_class": DEVICE_CLASS_DURATION,
+        "state_class": STATE_CLASS_MEASUREMENT,
+    },
+    CONF_REMAINING_DISCHARGING_TIME: {
+        "unit_of_measurement": UNIT_MINUTE,
+        "icon": ICON_REMAINING_DISCHARGING_TIME,
+        "accuracy_decimals": 0,
+        "device_class": DEVICE_CLASS_DURATION,
         "state_class": STATE_CLASS_MEASUREMENT,
     },
 }

@@ -303,6 +303,73 @@ TEST(AntBmsBleStatusDataTest, ProtectionsHighWordAndUnknownBits) {
   EXPECT_EQ(warnings_hex.state, "0x0000100001800080");
 }
 
+// ── Remaining time ────────────────────────────────────────────────────────────
+
+// Derived from STATUS_FRAME_16S, as sent by newer firmware: the payload is extended by the charging
+// time (4 bytes), the charging time interval (4 bytes), the remaining charging time (0x00F0 = 240 min)
+// and the remaining discharging time (0x0BB8 = 3000 min).
+static std::vector<uint8_t> status_frame_with_remaining_time() {
+  std::vector<uint8_t> frame(STATUS_FRAME_16S.begin(), STATUS_FRAME_16S.end() - 4);
+  frame[5] += 12;
+  const uint8_t extension[] = {0x10, 0x0E, 0x00, 0x00, 0x2C, 0x01, 0x00, 0x00, 0xF0, 0x00, 0xB8, 0x0B};
+  frame.insert(frame.end(), std::begin(extension), std::end(extension));
+  frame.insert(frame.end(), {0x00, 0x00, 0xAA, 0x55});
+  uint16_t crc = TestableAntBmsBle::crc16(frame.data() + 1, frame.size() - 5);
+  frame[frame.size() - 4] = crc >> 0;
+  frame[frame.size() - 3] = crc >> 8;
+  return frame;
+}
+
+TEST(AntBmsBleStatusDataTest, RemainingTime) {
+  TestableAntBmsBle bms;
+  sensor::Sensor charging, discharging, total;
+  bms.set_remaining_charging_time_sensor(&charging);
+  bms.set_remaining_discharging_time_sensor(&discharging);
+  bms.set_total_voltage_sensor(&total);
+
+  auto frame = status_frame_with_remaining_time();
+  bms.assemble(frame.data(), frame.size());
+
+  EXPECT_NEAR(total.state, 52.84f, 0.01f);
+  EXPECT_FLOAT_EQ(charging.state, 240.0f);
+  EXPECT_FLOAT_EQ(discharging.state, 3000.0f);
+}
+
+TEST(AntBmsBleStatusDataTest, LargestStatusFrameIsAccepted) {
+  // 32 cells, 4 temperature sensors and the remaining time fields: 6 + 190 + 4 = 200 bytes
+  TestableAntBmsBle bms;
+  sensor::Sensor strings, discharging;
+  bms.set_battery_strings_sensor(&strings);
+  bms.set_remaining_discharging_time_sensor(&discharging);
+
+  std::vector<uint8_t> frame = {0x7E, 0xA1, 0x11, 0x00, 0x00, 190, 0x05, 0x01, 0x04, 0x20};
+  frame.resize(6 + 190, 0x00);
+  frame[6 + 190 - 2] = 0x2A;  // Remaining discharging time: 42 min
+  frame.insert(frame.end(), {0x00, 0x00, 0xAA, 0x55});
+  uint16_t crc = TestableAntBmsBle::crc16(frame.data() + 1, frame.size() - 5);
+  frame[frame.size() - 4] = crc >> 0;
+  frame[frame.size() - 3] = crc >> 8;
+
+  // Delivered in 20-byte BLE notifications
+  for (size_t i = 0; i < frame.size(); i += 20)
+    bms.assemble(frame.data() + i, std::min<size_t>(20, frame.size() - i));
+
+  EXPECT_FLOAT_EQ(strings.state, 32.0f);
+  EXPECT_FLOAT_EQ(discharging.state, 42.0f);
+}
+
+TEST(AntBmsBleStatusDataTest, RemainingTimeMissingInOlderFirmware) {
+  TestableAntBmsBle bms;
+  sensor::Sensor charging, discharging;
+  bms.set_remaining_charging_time_sensor(&charging);
+  bms.set_remaining_discharging_time_sensor(&discharging);
+
+  bms.assemble(STATUS_FRAME_16S.data(), STATUS_FRAME_16S.size());
+
+  EXPECT_TRUE(std::isnan(charging.state));
+  EXPECT_TRUE(std::isnan(discharging.state));
+}
+
 // ── Total capacity ──────────────────────────────────────────────────────
 
 TEST(AntBmsBleStatusDataTest, AccumulatedCapacity) {

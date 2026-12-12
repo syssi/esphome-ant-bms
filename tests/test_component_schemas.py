@@ -64,7 +64,7 @@ class TestSensorLists:
         assert sensor.CONF_TOTAL_DISCHARGING_TIME in sensor.SENSOR_DEFS
         assert sensor.CONF_TOTAL_CHARGING_TIME in sensor.SENSOR_DEFS
         assert sensor.CONF_BALANCED_CELL_BITMASK in sensor.SENSOR_DEFS
-        assert len(sensor.SENSOR_DEFS) == 25
+        assert len(sensor.SENSOR_DEFS) == 27
 
     def test_no_cell_keys_in_sensor_defs(self):
         for key in sensor.SENSOR_DEFS:
