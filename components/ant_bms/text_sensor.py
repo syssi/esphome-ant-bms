@@ -20,6 +20,8 @@ CONF_TOTAL_DISCHARGING_TIME_FORMATTED = "total_discharging_time_formatted"
 CONF_TOTAL_CHARGING_TIME_FORMATTED = "total_charging_time_formatted"
 CONF_PROTECTIONS = "protections"
 CONF_WARNINGS = "warnings"
+CONF_PROTECTIONS_BITMASK_HEX = "protections_bitmask_hex"
+CONF_WARNINGS_BITMASK_HEX = "warnings_bitmask_hex"
 
 ICON_CHARGE_MOSFET_STATUS = "mdi:heart-pulse"
 ICON_DISCHARGE_MOSFET_STATUS = "mdi:heart-pulse"
@@ -43,6 +45,8 @@ TEXT_SENSORS = [
     CONF_TOTAL_CHARGING_TIME_FORMATTED,
     CONF_PROTECTIONS,
     CONF_WARNINGS,
+    CONF_PROTECTIONS_BITMASK_HEX,
+    CONF_WARNINGS_BITMASK_HEX,
 ]
 
 CONFIG_SCHEMA = ANT_BMS_COMPONENT_SCHEMA.extend(
@@ -82,6 +86,12 @@ CONFIG_SCHEMA = ANT_BMS_COMPONENT_SCHEMA.extend(
             icon=ICON_PROTECTIONS,
         ),
         cv.Optional(CONF_WARNINGS): text_sensor.text_sensor_schema(
+            icon=ICON_WARNINGS,
+        ),
+        cv.Optional(CONF_PROTECTIONS_BITMASK_HEX): text_sensor.text_sensor_schema(
+            icon=ICON_PROTECTIONS,
+        ),
+        cv.Optional(CONF_WARNINGS_BITMASK_HEX): text_sensor.text_sensor_schema(
             icon=ICON_WARNINGS,
         ),
     }

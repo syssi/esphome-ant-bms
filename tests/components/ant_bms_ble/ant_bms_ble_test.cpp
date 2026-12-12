@@ -240,28 +240,36 @@ TEST(AntBmsBleStatusDataTest, BalancedCellBitmask) {
 
 TEST(AntBmsBleStatusDataTest, ProtectionsAndWarnings) {
   TestableAntBmsBle bms;
-  text_sensor::TextSensor protections, warnings;
+  text_sensor::TextSensor protections, warnings, protections_hex, warnings_hex;
   bms.set_protections_text_sensor(&protections);
   bms.set_warnings_text_sensor(&warnings);
+  bms.set_protections_bitmask_hex_text_sensor(&protections_hex);
+  bms.set_warnings_bitmask_hex_text_sensor(&warnings_hex);
 
   bms.assemble(STATUS_FRAME_16S.data(), STATUS_FRAME_16S.size());
 
   // Warning bitmask 0x01800080: bits 7, 23 and 24
   EXPECT_EQ(protections.state, "");
   EXPECT_EQ(warnings.state, "Charge under temperature;Charge MOSFET on;Discharge MOSFET on");
+  EXPECT_EQ(protections_hex.state, "0x0000000000000000");
+  EXPECT_EQ(warnings_hex.state, "0x0000000001800080");
 }
 
 TEST(AntBmsBleStatusDataTest, ProtectionsAndWarnings20S) {
   TestableAntBmsBle bms;
-  text_sensor::TextSensor protections, warnings;
+  text_sensor::TextSensor protections, warnings, protections_hex, warnings_hex;
   bms.set_protections_text_sensor(&protections);
   bms.set_warnings_text_sensor(&warnings);
+  bms.set_protections_bitmask_hex_text_sensor(&protections_hex);
+  bms.set_warnings_bitmask_hex_text_sensor(&warnings_hex);
 
   bms.assemble(STATUS_FRAME_20S_REMAINING_TIME.data(), STATUS_FRAME_20S_REMAINING_TIME.size());
 
   // Warning bitmask 0x05800000: bits 23, 24 and 26
   EXPECT_EQ(protections.state, "");
   EXPECT_EQ(warnings.state, "Charge MOSFET on;Discharge MOSFET on;Sleep");
+  EXPECT_EQ(protections_hex.state, "0x0000000000000000");
+  EXPECT_EQ(warnings_hex.state, "0x0000000005800000");
 }
 
 // Derived from STATUS_FRAME_16S: protection bits 1, 16, 34 and 63 (undefined) and warning bit 44 set.
@@ -280,15 +288,19 @@ static std::vector<uint8_t> status_frame_with_protections() {
 
 TEST(AntBmsBleStatusDataTest, ProtectionsHighWordAndUnknownBits) {
   TestableAntBmsBle bms;
-  text_sensor::TextSensor protections, warnings;
+  text_sensor::TextSensor protections, warnings, protections_hex, warnings_hex;
   bms.set_protections_text_sensor(&protections);
   bms.set_warnings_text_sensor(&warnings);
+  bms.set_protections_bitmask_hex_text_sensor(&protections_hex);
+  bms.set_warnings_bitmask_hex_text_sensor(&warnings_hex);
 
   auto frame = status_frame_with_protections();
   bms.assemble(frame.data(), frame.size());
 
   EXPECT_EQ(protections.state, "Cell overvoltage;Short circuit;Charger connected;Bit 63");
   EXPECT_EQ(warnings.state, "Charge under temperature;Charge MOSFET on;Discharge MOSFET on;Forced charging");
+  EXPECT_EQ(protections_hex.state, "0x8000000400010002");
+  EXPECT_EQ(warnings_hex.state, "0x0000100001800080");
 }
 
 // ── Total capacity ──────────────────────────────────────────────────────

@@ -222,6 +222,24 @@ static constexpr const char *const WARNINGS[WARNINGS_SIZE] = {
     "Forced charging",               // Bit 44
 };
 
+// Buffer size of a bitmask formatted by format_bitmask_hex(): "0x", two digits per byte and the terminator
+static constexpr size_t bitmask_hex_size(size_t bytes) { return 2 + bytes * 2 + 1; }
+
+// Formats a little-endian bitmask as "0x" followed by uppercase digits, most significant byte first. Writes into the
+// caller's buffer instead of allocating a string.
+template<size_t SIZE>
+static const char *format_bitmask_hex(char (&buffer)[bitmask_hex_size(SIZE)], const uint8_t *data) {
+  buffer[0] = '0';
+  buffer[1] = 'x';
+  for (size_t i = 0; i < SIZE; i++) {
+    const uint8_t value = data[SIZE - 1 - i];
+    buffer[2 + i * 2] = format_hex_pretty_char(value >> 4);
+    buffer[3 + i * 2] = format_hex_pretty_char(value & 0x0F);
+  }
+  buffer[2 + SIZE * 2] = '\0';
+  return buffer;
+}
+
 static std::string bitmask_to_string(const char *const messages[], uint8_t messages_size, uint64_t mask) {
   std::string values;
   for (uint8_t i = 0; i < 64; i++) {
@@ -547,10 +565,15 @@ void AntBmsBle::on_status_data_(const std::vector<uint8_t> &data) {
   uint64_t protection_bitmask = (uint64_t(ant_get_32bit(14)) << 32) | ant_get_32bit(10);
   this->publish_state_(this->protections_text_sensor_,
                        bitmask_to_string(PROTECTIONS, PROTECTIONS_SIZE, protection_bitmask));
+  char protections_hex[bitmask_hex_size(8)];
+  this->publish_state_(this->protections_bitmask_hex_text_sensor_,
+                       format_bitmask_hex<8>(protections_hex, data.data() + 10));
 
   //  18   8  0x00 0x00 0x00 0x01 0x00 0x00 0x00 0x00   Warning bitmask
   uint64_t warning_bitmask = (uint64_t(ant_get_32bit(22)) << 32) | ant_get_32bit(18);
   this->publish_state_(this->warnings_text_sensor_, bitmask_to_string(WARNINGS, WARNINGS_SIZE, warning_bitmask));
+  char warnings_hex[bitmask_hex_size(8)];
+  this->publish_state_(this->warnings_bitmask_hex_text_sensor_, format_bitmask_hex<8>(warnings_hex, data.data() + 18));
 
   //  26   8  0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00   Balancing? bitmask
 
@@ -793,6 +816,8 @@ void AntBmsBle::publish_device_unavailable_() {
   this->publish_state_(this->total_charging_time_formatted_text_sensor_, "Offline");
   this->publish_state_(this->protections_text_sensor_, "Offline");
   this->publish_state_(this->warnings_text_sensor_, "Offline");
+  this->publish_state_(this->protections_bitmask_hex_text_sensor_, "Offline");
+  this->publish_state_(this->warnings_bitmask_hex_text_sensor_, "Offline");
 
   this->publish_state_(battery_strings_sensor_, NAN);
   this->publish_state_(current_sensor_, NAN);
@@ -906,6 +931,8 @@ void AntBmsBle::dump_config() {  // NOLINT(google-readability-function-size,read
   LOG_TEXT_SENSOR("", "Software Version", this->software_version_text_sensor_);
   LOG_TEXT_SENSOR("", "Protections", this->protections_text_sensor_);
   LOG_TEXT_SENSOR("", "Warnings", this->warnings_text_sensor_);
+  LOG_TEXT_SENSOR("", "Protections Bitmask Hex", this->protections_bitmask_hex_text_sensor_);
+  LOG_TEXT_SENSOR("", "Warnings Bitmask Hex", this->warnings_bitmask_hex_text_sensor_);
 
   LOG_SWITCH("", "Charging", this->charging_switch_);
   LOG_SWITCH("", "Discharging", this->discharging_switch_);

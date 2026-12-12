@@ -119,6 +119,12 @@ class AntBmsBle :
   void set_warnings_text_sensor(text_sensor::TextSensor *warnings_text_sensor) {
     warnings_text_sensor_ = warnings_text_sensor;
   }
+  void set_protections_bitmask_hex_text_sensor(text_sensor::TextSensor *protections_bitmask_hex_text_sensor) {
+    protections_bitmask_hex_text_sensor_ = protections_bitmask_hex_text_sensor;
+  }
+  void set_warnings_bitmask_hex_text_sensor(text_sensor::TextSensor *warnings_bitmask_hex_text_sensor) {
+    warnings_bitmask_hex_text_sensor_ = warnings_bitmask_hex_text_sensor;
+  }
   void set_charge_mosfet_status_text_sensor(text_sensor::TextSensor *charge_mosfet_status_text_sensor) {
     charge_mosfet_status_text_sensor_ = charge_mosfet_status_text_sensor;
   }
@@ -201,6 +207,8 @@ class AntBmsBle :
   text_sensor::TextSensor *software_version_text_sensor_{nullptr};
   text_sensor::TextSensor *protections_text_sensor_{nullptr};
   text_sensor::TextSensor *warnings_text_sensor_{nullptr};
+  text_sensor::TextSensor *protections_bitmask_hex_text_sensor_{nullptr};
+  text_sensor::TextSensor *warnings_bitmask_hex_text_sensor_{nullptr};
 
   struct Cell {
     sensor::Sensor *cell_voltage_sensor_{nullptr};

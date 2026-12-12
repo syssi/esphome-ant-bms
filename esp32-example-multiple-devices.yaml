@@ -511,6 +511,12 @@ text_sensor:
     warnings:
       name: "warnings"
       device_id: device0
+    protections_bitmask_hex:
+      name: "protections bitmask hex"
+      device_id: device0
+    warnings_bitmask_hex:
+      name: "warnings bitmask hex"
+      device_id: device0
 
   - platform: ant_bms
     ant_bms_id: bms1
@@ -546,6 +552,12 @@ text_sensor:
       device_id: device1
     warnings:
       name: "warnings"
+      device_id: device1
+    protections_bitmask_hex:
+      name: "protections bitmask hex"
+      device_id: device1
+    warnings_bitmask_hex:
+      name: "warnings bitmask hex"
       device_id: device1
 
 switch:
