@@ -100,13 +100,23 @@ class TestTextSensorConstants:
         assert (
             text_sensor.CONF_TOTAL_CHARGING_TIME_FORMATTED in text_sensor.TEXT_SENSORS
         )
-        assert len(text_sensor.TEXT_SENSORS) == 9
+        assert text_sensor.CONF_PROTECTIONS in text_sensor.TEXT_SENSORS
+        assert text_sensor.CONF_WARNINGS in text_sensor.TEXT_SENSORS
+        assert text_sensor.CONF_PROTECTIONS_BITMASK_HEX in text_sensor.TEXT_SENSORS
+        assert text_sensor.CONF_WARNINGS_BITMASK_HEX in text_sensor.TEXT_SENSORS
+        assert len(text_sensor.TEXT_SENSORS) == 13
 
     def test_ble_text_sensors_list(self):
         assert ble_text_sensor.CONF_CHARGE_MOSFET_STATUS in ble_text_sensor.TEXT_SENSORS
         assert ble_text_sensor.CONF_DEVICE_MODEL in ble_text_sensor.TEXT_SENSORS
         assert ble_text_sensor.CONF_SOFTWARE_VERSION in ble_text_sensor.TEXT_SENSORS
-        assert len(ble_text_sensor.TEXT_SENSORS) == 9
+        assert ble_text_sensor.CONF_PROTECTIONS in ble_text_sensor.TEXT_SENSORS
+        assert ble_text_sensor.CONF_WARNINGS in ble_text_sensor.TEXT_SENSORS
+        assert (
+            ble_text_sensor.CONF_PROTECTIONS_BITMASK_HEX in ble_text_sensor.TEXT_SENSORS
+        )
+        assert ble_text_sensor.CONF_WARNINGS_BITMASK_HEX in ble_text_sensor.TEXT_SENSORS
+        assert len(ble_text_sensor.TEXT_SENSORS) == 13
 
 
 class TestSwitchConstants:

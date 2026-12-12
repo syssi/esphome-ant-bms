@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "common.h"
 #include "frames_16s_status.h"
+#include "frames_20s_status.h"
 #include "frames_settings.h"
 
 namespace esphome::ant_bms::testing {
@@ -233,6 +234,70 @@ TEST(AntBmsStatusDataTest, BalancedCellBitmask) {
   bms.on_ant_bms_data(STATUS_FRAME_16S);
 
   EXPECT_FLOAT_EQ(bitmask.state, 0.0f);
+}
+
+// -- Protections and warnings ----------------------------------------------
+
+TEST(AntBmsStatusDataTest, ProtectionsAndWarnings) {
+  TestableAntBms bms;
+  text_sensor::TextSensor protections, warnings, protections_hex, warnings_hex;
+  bms.set_protections_text_sensor(&protections);
+  bms.set_warnings_text_sensor(&warnings);
+  bms.set_protections_bitmask_hex_text_sensor(&protections_hex);
+  bms.set_warnings_bitmask_hex_text_sensor(&warnings_hex);
+
+  bms.on_ant_bms_data(STATUS_FRAME_16S);
+
+  // Warning bitmask 0x01800080: bits 7, 23 and 24
+  EXPECT_EQ(protections.state, "");
+  EXPECT_EQ(warnings.state, "Charge under temperature;Charge MOSFET on;Discharge MOSFET on");
+  EXPECT_EQ(protections_hex.state, "0x0000000000000000");
+  EXPECT_EQ(warnings_hex.state, "0x0000000001800080");
+}
+
+TEST(AntBmsStatusDataTest, ProtectionsAndWarnings20S) {
+  TestableAntBms bms;
+  text_sensor::TextSensor protections, warnings, protections_hex, warnings_hex;
+  bms.set_protections_text_sensor(&protections);
+  bms.set_warnings_text_sensor(&warnings);
+  bms.set_protections_bitmask_hex_text_sensor(&protections_hex);
+  bms.set_warnings_bitmask_hex_text_sensor(&warnings_hex);
+
+  bms.on_ant_bms_data(STATUS_FRAME_20S_REMAINING_TIME);
+
+  // Warning bitmask 0x05800000: bits 23, 24 and 26
+  EXPECT_EQ(protections.state, "");
+  EXPECT_EQ(warnings.state, "Charge MOSFET on;Discharge MOSFET on;Sleep");
+  EXPECT_EQ(protections_hex.state, "0x0000000000000000");
+  EXPECT_EQ(warnings_hex.state, "0x0000000005800000");
+}
+
+// Derived from STATUS_FRAME_16S: protection bits 1, 16, 34 and 63 (undefined) and warning bit 44 set.
+static std::vector<uint8_t> status_frame_with_protections() {
+  std::vector<uint8_t> frame = STATUS_FRAME_16S;
+  frame[10] = 0x02;  // Bit 1
+  frame[12] = 0x01;  // Bit 16
+  frame[14] = 0x04;  // Bit 34
+  frame[17] = 0x80;  // Bit 63
+  frame[23] = 0x10;  // Bit 44
+  return frame;
+}
+
+TEST(AntBmsStatusDataTest, ProtectionsHighWordAndUnknownBits) {
+  TestableAntBms bms;
+  text_sensor::TextSensor protections, warnings, protections_hex, warnings_hex;
+  bms.set_protections_text_sensor(&protections);
+  bms.set_warnings_text_sensor(&warnings);
+  bms.set_protections_bitmask_hex_text_sensor(&protections_hex);
+  bms.set_warnings_bitmask_hex_text_sensor(&warnings_hex);
+
+  auto frame = status_frame_with_protections();
+  bms.on_ant_bms_data(frame);
+
+  EXPECT_EQ(protections.state, "Cell overvoltage;Short circuit;Charger connected;Bit 63");
+  EXPECT_EQ(warnings.state, "Charge under temperature;Charge MOSFET on;Discharge MOSFET on;Forced charging");
+  EXPECT_EQ(protections_hex.state, "0x8000000400010002");
+  EXPECT_EQ(warnings_hex.state, "0x0000100001800080");
 }
 
 // -- Accumulated capacity -----------------------------------------------------

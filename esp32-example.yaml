@@ -214,6 +214,14 @@ text_sensor:
       name: "device model"
     software_version:
       name: "software version"
+    protections:
+      name: "protections"
+    warnings:
+      name: "warnings"
+    protections_bitmask_hex:
+      name: "protections bitmask hex"
+    warnings_bitmask_hex:
+      name: "warnings bitmask hex"
 
 switch:
   - platform: ant_bms
