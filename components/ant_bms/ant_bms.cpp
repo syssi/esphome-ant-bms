@@ -87,8 +87,8 @@ static constexpr const char *const BATTERY_STATUS[BATTERY_STATUS_SIZE] = {
     "Unknown",    // 0x00
     "Idle",       // 0x01
     "Charge",     // 0x02
-    "Discharge",  // 0x03
-    "Standby",    // 0x04
+    "Standby",    // 0x03
+    "Discharge",  // 0x04
     "Error",      // 0x05
 };
 
@@ -99,7 +99,7 @@ static constexpr const char *const BALANCER_STATUS[BALANCER_STATUS_SIZE] = {
     "Charge differential pressure balance",  // 0x02
     "Balanced over temperature",             // 0x03
     "Automatic equalization",                // 0x04
-    "Unknown",                               // 0x05
+    "Manual equalization",                   // 0x05
     "Unknown",                               // 0x06
     "Unknown",                               // 0x07
     "Unknown",                               // 0x08
@@ -446,7 +446,7 @@ void AntBms::on_status_data_(const std::vector<uint8_t> &data) {
   //   6   1  0x05        Permissions
   ESP_LOGI(TAG, "  Permissions: %d", data[6]);
 
-  //   7   1  0x01        Battery status (0: Unknown, 1: Idle, 2: Charge, 3: Discharge, 4: Standby, 5: Error)
+  //   7   1  0x01        Battery status (0: Unknown, 1: Idle, 2: Charge, 3: Standby, 4: Discharge, 5: Error)
   uint8_t raw_battery_status = data[7];
   this->publish_state_(this->battery_status_code_sensor_, (float) raw_battery_status);
   if (raw_battery_status < BATTERY_STATUS_SIZE) {

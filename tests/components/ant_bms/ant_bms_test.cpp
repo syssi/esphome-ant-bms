@@ -212,6 +212,21 @@ TEST(AntBmsStatusDataTest, BatteryStatus) {
   EXPECT_EQ(txt.state, "Idle");
 }
 
+TEST(AntBmsStatusDataTest, BatteryStatusStandby) {
+  // Battery status 3 at 0.1 A and SOC 100 %, with the "Sleep" warning flag (bit 26) set and no "Discharging"
+  // flag (bit 19)
+  TestableAntBms bms;
+  sensor::Sensor code;
+  text_sensor::TextSensor txt;
+  bms.set_battery_status_code_sensor(&code);
+  bms.set_battery_status_text_sensor(&txt);
+
+  bms.on_ant_bms_data(STATUS_FRAME_20S_REMAINING_TIME);
+
+  EXPECT_FLOAT_EQ(code.state, 3.0f);
+  EXPECT_EQ(txt.state, "Standby");
+}
+
 // -- State of health ----------------------------------------------------------
 
 TEST(AntBmsStatusDataTest, StateOfHealth) {
