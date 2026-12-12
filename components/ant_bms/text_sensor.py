@@ -22,6 +22,7 @@ CONF_PROTECTIONS = "protections"
 CONF_WARNINGS = "warnings"
 CONF_PROTECTIONS_BITMASK_HEX = "protections_bitmask_hex"
 CONF_WARNINGS_BITMASK_HEX = "warnings_bitmask_hex"
+CONF_BATTERY_TYPE = "battery_type"
 
 ICON_CHARGE_MOSFET_STATUS = "mdi:heart-pulse"
 ICON_DISCHARGE_MOSFET_STATUS = "mdi:heart-pulse"
@@ -31,6 +32,7 @@ ICON_DEVICE_MODEL = "mdi:identifier"
 ICON_SOFTWARE_VERSION = "mdi:chip"
 ICON_PROTECTIONS = "mdi:alert-circle-outline"
 ICON_WARNINGS = "mdi:alert-outline"
+ICON_BATTERY_TYPE = "mdi:car-battery"
 # ICON_TOTAL_RUNTIME_FORMATTED = ICON_TIMELAPSE
 
 TEXT_SENSORS = [
@@ -47,6 +49,7 @@ TEXT_SENSORS = [
     CONF_WARNINGS,
     CONF_PROTECTIONS_BITMASK_HEX,
     CONF_WARNINGS_BITMASK_HEX,
+    CONF_BATTERY_TYPE,
 ]
 
 CONFIG_SCHEMA = ANT_BMS_COMPONENT_SCHEMA.extend(
@@ -93,6 +96,10 @@ CONFIG_SCHEMA = ANT_BMS_COMPONENT_SCHEMA.extend(
         ),
         cv.Optional(CONF_WARNINGS_BITMASK_HEX): text_sensor.text_sensor_schema(
             icon=ICON_WARNINGS,
+        ),
+        cv.Optional(CONF_BATTERY_TYPE): text_sensor.text_sensor_schema(
+            icon=ICON_BATTERY_TYPE,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
         ),
     }
 )

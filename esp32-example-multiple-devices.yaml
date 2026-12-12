@@ -288,6 +288,15 @@ sensor:
     remaining_discharging_time:
       name: "remaining discharging time"
       device_id: device0
+    mosfet_ds_voltage:
+      name: "mosfet ds voltage"
+      device_id: device0
+    discharge_mosfet_drive_voltage:
+      name: "discharge mosfet drive voltage"
+      device_id: device0
+    charge_mosfet_drive_voltage:
+      name: "charge mosfet drive voltage"
+      device_id: device0
 
   - platform: ant_bms
     ant_bms_id: bms1
@@ -486,6 +495,15 @@ sensor:
     remaining_discharging_time:
       name: "remaining discharging time"
       device_id: device1
+    mosfet_ds_voltage:
+      name: "mosfet ds voltage"
+      device_id: device1
+    discharge_mosfet_drive_voltage:
+      name: "discharge mosfet drive voltage"
+      device_id: device1
+    charge_mosfet_drive_voltage:
+      name: "charge mosfet drive voltage"
+      device_id: device1
 
 text_sensor:
   - platform: ant_bms
@@ -529,6 +547,9 @@ text_sensor:
     warnings_bitmask_hex:
       name: "warnings bitmask hex"
       device_id: device0
+    battery_type:
+      name: "battery type"
+      device_id: device0
 
   - platform: ant_bms
     ant_bms_id: bms1
@@ -570,6 +591,9 @@ text_sensor:
       device_id: device1
     warnings_bitmask_hex:
       name: "warnings bitmask hex"
+      device_id: device1
+    battery_type:
+      name: "battery type"
       device_id: device1
 
 switch:
