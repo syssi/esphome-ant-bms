@@ -329,6 +329,22 @@ TEST(AntBmsStatusDataTest, RemainingTime) {
   EXPECT_FLOAT_EQ(discharging.state, 3000.0f);
 }
 
+TEST(AntBmsStatusDataTest, RemainingTimeCapture) {
+  TestableAntBms bms;
+  sensor::Sensor charging, discharging, total, strings;
+  bms.set_remaining_charging_time_sensor(&charging);
+  bms.set_remaining_discharging_time_sensor(&discharging);
+  bms.set_total_voltage_sensor(&total);
+  bms.set_battery_strings_sensor(&strings);
+
+  bms.on_ant_bms_data(STATUS_FRAME_20S_REMAINING_TIME);
+
+  EXPECT_FLOAT_EQ(strings.state, 20.0f);
+  EXPECT_NEAR(total.state, 84.35f, 0.01f);
+  EXPECT_FLOAT_EQ(charging.state, 0.0f);
+  EXPECT_FLOAT_EQ(discharging.state, 2182.0f);
+}
+
 TEST(AntBmsStatusDataTest, RemainingTimeMissingInOlderFirmware) {
   TestableAntBms bms;
   sensor::Sensor charging, discharging;
