@@ -212,6 +212,10 @@ text_sensor:
       name: "device model"
     software_version:
       name: "software version"
+    protections:
+      name: "protections"
+    warnings:
+      name: "warnings"
 
 switch:
   - platform: ant_bms

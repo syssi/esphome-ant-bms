@@ -235,6 +235,45 @@ TEST(AntBmsStatusDataTest, BalancedCellBitmask) {
   EXPECT_FLOAT_EQ(bitmask.state, 0.0f);
 }
 
+// -- Protections and warnings ----------------------------------------------
+
+TEST(AntBmsStatusDataTest, ProtectionsAndWarnings) {
+  TestableAntBms bms;
+  text_sensor::TextSensor protections, warnings;
+  bms.set_protections_text_sensor(&protections);
+  bms.set_warnings_text_sensor(&warnings);
+
+  bms.on_ant_bms_data(STATUS_FRAME_16S);
+
+  // Warning bitmask 0x01800080: bits 7, 23 and 24
+  EXPECT_EQ(protections.state, "");
+  EXPECT_EQ(warnings.state, "Charge under temperature;Charge MOSFET on;Discharge MOSFET on");
+}
+
+// Derived from STATUS_FRAME_16S: protection bits 1, 16, 34 and 63 (undefined) and warning bit 44 set.
+static std::vector<uint8_t> status_frame_with_protections() {
+  std::vector<uint8_t> frame = STATUS_FRAME_16S;
+  frame[10] = 0x02;  // Bit 1
+  frame[12] = 0x01;  // Bit 16
+  frame[14] = 0x04;  // Bit 34
+  frame[17] = 0x80;  // Bit 63
+  frame[23] = 0x10;  // Bit 44
+  return frame;
+}
+
+TEST(AntBmsStatusDataTest, ProtectionsHighWordAndUnknownBits) {
+  TestableAntBms bms;
+  text_sensor::TextSensor protections, warnings;
+  bms.set_protections_text_sensor(&protections);
+  bms.set_warnings_text_sensor(&warnings);
+
+  auto frame = status_frame_with_protections();
+  bms.on_ant_bms_data(frame);
+
+  EXPECT_EQ(protections.state, "Cell overvoltage;Short circuit;Charger connected;Bit 63");
+  EXPECT_EQ(warnings.state, "Charge under temperature;Charge MOSFET on;Discharge MOSFET on;Forced charging");
+}
+
 // -- Accumulated capacity -----------------------------------------------------
 
 TEST(AntBmsStatusDataTest, AccumulatedCapacity) {

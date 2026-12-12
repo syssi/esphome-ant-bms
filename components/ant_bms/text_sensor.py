@@ -18,6 +18,8 @@ CONF_SOFTWARE_VERSION = "software_version"
 CONF_TOTAL_RUNTIME_FORMATTED = "total_runtime_formatted"
 CONF_TOTAL_DISCHARGING_TIME_FORMATTED = "total_discharging_time_formatted"
 CONF_TOTAL_CHARGING_TIME_FORMATTED = "total_charging_time_formatted"
+CONF_PROTECTIONS = "protections"
+CONF_WARNINGS = "warnings"
 
 ICON_CHARGE_MOSFET_STATUS = "mdi:heart-pulse"
 ICON_DISCHARGE_MOSFET_STATUS = "mdi:heart-pulse"
@@ -25,6 +27,8 @@ ICON_BALANCER_STATUS = "mdi:heart-pulse"
 ICON_BATTERY_STATUS = "mdi:heart-pulse"
 ICON_DEVICE_MODEL = "mdi:identifier"
 ICON_SOFTWARE_VERSION = "mdi:chip"
+ICON_PROTECTIONS = "mdi:alert-circle-outline"
+ICON_WARNINGS = "mdi:alert-outline"
 # ICON_TOTAL_RUNTIME_FORMATTED = ICON_TIMELAPSE
 
 TEXT_SENSORS = [
@@ -37,6 +41,8 @@ TEXT_SENSORS = [
     CONF_TOTAL_RUNTIME_FORMATTED,
     CONF_TOTAL_DISCHARGING_TIME_FORMATTED,
     CONF_TOTAL_CHARGING_TIME_FORMATTED,
+    CONF_PROTECTIONS,
+    CONF_WARNINGS,
 ]
 
 CONFIG_SCHEMA = ANT_BMS_COMPONENT_SCHEMA.extend(
@@ -71,6 +77,12 @@ CONFIG_SCHEMA = ANT_BMS_COMPONENT_SCHEMA.extend(
         ),
         cv.Optional(CONF_TOTAL_CHARGING_TIME_FORMATTED): text_sensor.text_sensor_schema(
             icon=ICON_TIMELAPSE,
+        ),
+        cv.Optional(CONF_PROTECTIONS): text_sensor.text_sensor_schema(
+            icon=ICON_PROTECTIONS,
+        ),
+        cv.Optional(CONF_WARNINGS): text_sensor.text_sensor_schema(
+            icon=ICON_WARNINGS,
         ),
     }
 )

@@ -107,6 +107,122 @@ static constexpr const char *const BALANCER_STATUS[BALANCER_STATUS_SIZE] = {
     "Motherboard over temperature",          // 0x0A
 };
 
+static const uint8_t PROTECTIONS_SIZE = 45;
+static constexpr const char *const PROTECTIONS[PROTECTIONS_SIZE] = {
+    "Cell type",                               // Bit 0
+    "Cell overvoltage",                        // Bit 1
+    "Cell overvoltage level 2",                // Bit 2
+    "Pack overvoltage",                        // Bit 3
+    "Cell undervoltage",                       // Bit 4
+    "Cell undervoltage level 2",               // Bit 5
+    "Pack undervoltage",                       // Bit 6
+    "Cell voltage difference",                 // Bit 7
+    "Charge over temperature",                 // Bit 8
+    "Discharge over temperature",              // Bit 9
+    "MOSFET over temperature",                 // Bit 10
+    "Charge under temperature",                // Bit 11
+    "Discharge under temperature",             // Bit 12
+    "Charge overcurrent",                      // Bit 13
+    "Discharge overcurrent",                   // Bit 14
+    "Discharge overcurrent level 2",           // Bit 15
+    "Short circuit",                           // Bit 16
+    "Discharge MOSFET 1 manually turned off",  // Bit 17
+    "Discharge MOSFET 2 manually turned off",  // Bit 18
+    "Discharge MOSFET 3 manually turned off",  // Bit 19
+    "Discharge MOSFET 4 manually turned off",  // Bit 20
+    "Charge MOSFET 1 manually turned off",     // Bit 21
+    "Charge MOSFET 2 manually turned off",     // Bit 22
+    "Charge MOSFET 3 manually turned off",     // Bit 23
+    "Charge MOSFET 4 manually turned off",     // Bit 24
+    "Open wire",                               // Bit 25
+    "Current error",                           // Bit 26
+    "Discharge MOSFET error",                  // Bit 27
+    "Charge MOSFET error",                     // Bit 28
+    "Internal communication error",            // Bit 29
+    "Precharge failure",                       // Bit 30
+    "Starting",                                // Bit 31
+    "Check 1",                                 // Bit 32
+    "Check 2",                                 // Bit 33
+    "Charger connected",                       // Bit 34
+    "DTU lost",                                // Bit 35
+    "Ignition prevention",                     // Bit 36
+    "Check 3",                                 // Bit 37
+    "Firmware upgrade required",               // Bit 38
+    "Relay precharge failure",                 // Bit 39
+    "Relay stuck",                             // Bit 40
+    "Abnormal discharge fuse",                 // Bit 41
+    "Abnormal charge fuse",                    // Bit 42
+    "Module lost",                             // Bit 43
+    "Device expired",                          // Bit 44
+};
+
+static const uint8_t WARNINGS_SIZE = 45;
+static constexpr const char *const WARNINGS[WARNINGS_SIZE] = {
+    "Cell overvoltage",              // Bit 0
+    "Pack overvoltage",              // Bit 1
+    "Cell undervoltage",             // Bit 2
+    "Pack undervoltage",             // Bit 3
+    "Cell voltage difference",       // Bit 4
+    "Charge over temperature",       // Bit 5
+    "Discharge over temperature",    // Bit 6
+    "Charge under temperature",      // Bit 7
+    "Discharge under temperature",   // Bit 8
+    "MOSFET over temperature",       // Bit 9
+    "Charge overcurrent",            // Bit 10
+    "Discharge overcurrent",         // Bit 11
+    "Low SOC level 1",               // Bit 12
+    "Low SOC level 2",               // Bit 13
+    "Wrong cell voltage",            // Bit 14
+    "Wrong cell count",              // Bit 15
+    "Precharge failure",             // Bit 16
+    "Battery full",                  // Bit 17
+    "Charging",                      // Bit 18
+    "Discharging",                   // Bit 19
+    "CAN charger input",             // Bit 20
+    "RS485 charger input",           // Bit 21
+    "Charger input",                 // Bit 22
+    "Charge MOSFET on",              // Bit 23
+    "Discharge MOSFET on",           // Bit 24
+    "Balancing on",                  // Bit 25
+    "Sleep",                         // Bit 26
+    "Balancing limit",               // Bit 27
+    "Balancing voltage difference",  // Bit 28
+    "Automatic balancing",           // Bit 29
+    "Balancing over temperature",    // Bit 30
+    "Voltage protection",            // Bit 31
+    "Temperature protection",        // Bit 32
+    "System error",                  // Bit 33
+    "DTU lost",                      // Bit 34
+    "Balancing test",                // Bit 35
+    "Electric heating",              // Bit 36
+    "Forced output",                 // Bit 37
+    "Bluetooth off",                 // Bit 38
+    "Relay precharging",             // Bit 39
+    "MOSFET precharging",            // Bit 40
+    "Charge relay on",               // Bit 41
+    "Discharge relay on",            // Bit 42
+    "Crystal oscillator error",      // Bit 43
+    "Forced charging",               // Bit 44
+};
+
+static std::string bitmask_to_string(const char *const messages[], uint8_t messages_size, uint64_t mask) {
+  std::string values;
+  for (uint8_t i = 0; i < 64; i++) {
+    if ((mask & (1ULL << i)) == 0)
+      continue;
+    if (!values.empty())
+      values.append(";");
+    if (i < messages_size) {
+      values.append(messages[i]);
+    } else {
+      char buf[16];
+      snprintf(buf, sizeof(buf), "Bit %u", i);
+      values.append(buf);
+    }
+  }
+  return values;
+}
+
 struct SettingsRegister {
   uint16_t address;
   const char *name;
@@ -330,7 +446,14 @@ void AntBms::on_status_data_(const std::vector<uint8_t> &data) {
   this->publish_state_(this->battery_strings_sensor_, cells * 1.0f);
 
   //  10   8  0x02 0x00 0x00 0x00 0x00 0x00 0x00 0x00   Protection bitmask
+  uint64_t protection_bitmask = (uint64_t(ant_get_32bit(14)) << 32) | ant_get_32bit(10);
+  this->publish_state_(this->protections_text_sensor_,
+                       bitmask_to_string(PROTECTIONS, PROTECTIONS_SIZE, protection_bitmask));
+
   //  18   8  0x00 0x00 0x00 0x01 0x00 0x00 0x00 0x00   Warning bitmask
+  uint64_t warning_bitmask = (uint64_t(ant_get_32bit(22)) << 32) | ant_get_32bit(18);
+  this->publish_state_(this->warnings_text_sensor_, bitmask_to_string(WARNINGS, WARNINGS_SIZE, warning_bitmask));
+
   //  26   8  0x00 0x00 0x00 0x00 0x00 0x00 0x00 0x00   Balancing? bitmask
 
   //  34   2  Cell voltage 1             uint16_t
@@ -562,6 +685,8 @@ void AntBms::publish_device_unavailable_() {
   this->publish_state_(this->battery_status_text_sensor_, "Offline");
   this->publish_state_(this->total_discharging_time_formatted_text_sensor_, "Offline");
   this->publish_state_(this->total_charging_time_formatted_text_sensor_, "Offline");
+  this->publish_state_(this->protections_text_sensor_, "Offline");
+  this->publish_state_(this->warnings_text_sensor_, "Offline");
 
   this->publish_state_(battery_strings_sensor_, NAN);
   this->publish_state_(current_sensor_, NAN);
@@ -674,6 +799,8 @@ void AntBms::dump_config() {  // NOLINT(google-readability-function-size,readabi
   LOG_TEXT_SENSOR("", "Total Charging Time Formatted", this->total_charging_time_formatted_text_sensor_);
   LOG_TEXT_SENSOR("", "Device Model", this->device_model_text_sensor_);
   LOG_TEXT_SENSOR("", "Software Version", this->software_version_text_sensor_);
+  LOG_TEXT_SENSOR("", "Protections", this->protections_text_sensor_);
+  LOG_TEXT_SENSOR("", "Warnings", this->warnings_text_sensor_);
 
   LOG_SWITCH("", "Charging", this->charging_switch_);
   LOG_SWITCH("", "Discharging", this->discharging_switch_);

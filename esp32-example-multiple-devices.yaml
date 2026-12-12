@@ -505,6 +505,12 @@ text_sensor:
     software_version:
       name: "software version"
       device_id: device0
+    protections:
+      name: "protections"
+      device_id: device0
+    warnings:
+      name: "warnings"
+      device_id: device0
 
   - platform: ant_bms
     ant_bms_id: bms1
@@ -534,6 +540,12 @@ text_sensor:
       device_id: device1
     software_version:
       name: "software version"
+      device_id: device1
+    protections:
+      name: "protections"
+      device_id: device1
+    warnings:
+      name: "warnings"
       device_id: device1
 
 switch:
