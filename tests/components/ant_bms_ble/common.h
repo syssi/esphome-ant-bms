@@ -9,6 +9,7 @@ namespace esphome::ant_bms_ble::testing {
 class TestableAntBmsBle : public AntBmsBle {
  public:
   void update() override {}
+  using AntBmsBle::crc16;
 };
 
 class TestableSwitch : public switch_::Switch {

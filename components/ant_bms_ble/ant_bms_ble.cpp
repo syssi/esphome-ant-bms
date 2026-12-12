@@ -386,8 +386,18 @@ void AntBmsBle::on_status_data_(const std::vector<uint8_t> &data) {
   ESP_LOGI(TAG, "Status frame (%zu bytes):", data.size());
   log_hex_chunked(TAG, data.data(), data.size());
 
-  if (data.size() != (6 + data[5] + 4)) {
+  if (data.size() < 6 || data.size() != (6 + data[5] + 4)) {
     ESP_LOGW(TAG, "Skipping status frame because of invalid length");
+    return;
+  }
+
+  // The number of temperature sensors (byte 8) and cells (byte 9) define the frame layout.
+  // Reject frames that would overflow cells_[32] / temperatures_[6] (two extra slots for the
+  // MOSFET and balancer temperature) or whose last field (4 bytes at 108 + offset) would be
+  // read past the end of the buffer.
+  if (data[8] > 4 || data[9] > 32 || data.size() < 112 + 2 * (size_t(data[8]) + data[9])) {
+    ESP_LOGW(TAG, "Skipping status frame because of invalid cell (%d) or temperature sensor (%d) count", data[9],
+             data[8]);
     return;
   }
 

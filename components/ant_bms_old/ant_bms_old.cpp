@@ -189,6 +189,12 @@ void AntBmsOld::on_status_data_(const std::vector<uint8_t> &data) {
   ESP_LOGI(TAG, "Status frame (%zu bytes):", data.size());
   log_hex_chunked(TAG, data.data(), data.size());
 
+  // Byte 123 holds the number of cells, which must not exceed the 32 entries of cells_.
+  if (data[123] > 32) {
+    ESP_LOGW(TAG, "Skipping status frame because of invalid cell count (%d)", data[123]);
+    return;
+  }
+
   // Status request
   // -> 0x5A 0x5A 0x00 0x00 0x01 0x01
   //
