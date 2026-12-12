@@ -423,6 +423,23 @@ static std::vector<uint8_t> status_frame_with_battery_type(uint16_t battery_type
   return frame;
 }
 
+TEST(AntBmsBleStatusDataTest, MosfetVoltagesAndBatteryType20S) {
+  TestableAntBmsBle bms;
+  sensor::Sensor ds, discharge_drive, charge_drive;
+  text_sensor::TextSensor battery_type;
+  bms.set_mosfet_ds_voltage_sensor(&ds);
+  bms.set_discharge_mosfet_drive_voltage_sensor(&discharge_drive);
+  bms.set_charge_mosfet_drive_voltage_sensor(&charge_drive);
+  bms.set_battery_type_text_sensor(&battery_type);
+
+  bms.assemble(STATUS_FRAME_20S_REMAINING_TIME.data(), STATUS_FRAME_20S_REMAINING_TIME.size());
+
+  EXPECT_NEAR(ds.state, 0.0f, 0.01f);
+  EXPECT_NEAR(discharge_drive.state, 12.9f, 0.01f);
+  EXPECT_NEAR(charge_drive.state, 12.4f, 0.01f);
+  EXPECT_EQ(battery_type.state, "Ternary lithium");
+}
+
 TEST(AntBmsBleStatusDataTest, BatteryTypeSodiumAndUnknown) {
   TestableAntBmsBle bms;
   text_sensor::TextSensor battery_type;
