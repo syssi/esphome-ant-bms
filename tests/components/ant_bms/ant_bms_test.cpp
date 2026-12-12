@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 #include "common.h"
 #include "frames_16s_status.h"
+#include "frames_20s_status.h"
 #include "frames_settings.h"
 
 namespace esphome::ant_bms::testing {
@@ -248,6 +249,19 @@ TEST(AntBmsStatusDataTest, ProtectionsAndWarnings) {
   // Warning bitmask 0x01800080: bits 7, 23 and 24
   EXPECT_EQ(protections.state, "");
   EXPECT_EQ(warnings.state, "Charge under temperature;Charge MOSFET on;Discharge MOSFET on");
+}
+
+TEST(AntBmsStatusDataTest, ProtectionsAndWarnings20S) {
+  TestableAntBms bms;
+  text_sensor::TextSensor protections, warnings;
+  bms.set_protections_text_sensor(&protections);
+  bms.set_warnings_text_sensor(&warnings);
+
+  bms.on_ant_bms_data(STATUS_FRAME_20S_REMAINING_TIME);
+
+  // Warning bitmask 0x05800000: bits 23, 24 and 26
+  EXPECT_EQ(protections.state, "");
+  EXPECT_EQ(warnings.state, "Charge MOSFET on;Discharge MOSFET on;Sleep");
 }
 
 // Derived from STATUS_FRAME_16S: protection bits 1, 16, 34 and 63 (undefined) and warning bit 44 set.
