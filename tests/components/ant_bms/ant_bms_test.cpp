@@ -544,6 +544,50 @@ TEST(AntBmsDeviceInfoTest, ShortDeviceInfoFrameIgnored) {
   EXPECT_EQ(model.state, "");
 }
 
+// -- Authentication and write register acknowledgement -------------------------
+
+// Responses to the password (function 0x23) and the write register command (function 0x51)
+static const std::vector<uint8_t> AUTHENTICATION_RESPONSE = {
+    0x7E, 0xA1, 0x43, 0x6A, 0x01, 0x02, 0x05, 0x00, 0x1E, 0x5C, 0xAA, 0x55,
+};
+static const std::vector<uint8_t> WRITE_REGISTER_ACK = {
+    0x7E, 0xA1, 0x61, 0x04, 0x00, 0x02, 0x01, 0x00, 0xF2, 0x2B, 0xAA, 0x55,
+};
+
+TEST(AntBmsResponseTest, AuthenticationResponse) {
+  TestableAntBms bms;
+  binary_sensor::BinarySensor online;
+  bms.set_online_status_binary_sensor(&online);
+
+  bms.on_ant_bms_data(AUTHENTICATION_RESPONSE);
+
+  EXPECT_TRUE(online.state);
+}
+
+TEST(AntBmsResponseTest, WriteRegisterAck) {
+  TestableAntBms bms;
+  binary_sensor::BinarySensor online;
+  bms.set_online_status_binary_sensor(&online);
+
+  bms.on_ant_bms_data(WRITE_REGISTER_ACK);
+
+  EXPECT_TRUE(online.state);
+}
+
+TEST(AntBmsResponseTest, ShortResponsesDoNotCrash) {
+  TestableAntBms bms;
+  // Valid frames with a data length of 0
+  std::vector<uint8_t> auth = {0x7E, 0xA1, 0x43, 0x6A, 0x01, 0x00, 0x00, 0x00, 0xAA, 0x55};
+  std::vector<uint8_t> ack = {0x7E, 0xA1, 0x61, 0x04, 0x00, 0x00, 0x00, 0x00, 0xAA, 0x55};
+  for (auto *frame : {&auth, &ack}) {
+    uint16_t crc = TestableAntBms::crc16(frame->data() + 1, 5);
+    (*frame)[6] = crc >> 0;
+    (*frame)[7] = crc >> 8;
+  }
+  bms.on_ant_bms_data(auth);
+  bms.on_ant_bms_data(ack);
+}
+
 // -- Frame builder ------------------------------------------------------------
 
 TEST(AntBmsFrameBuilderTest, CurrentZero) {

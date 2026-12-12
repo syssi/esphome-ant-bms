@@ -254,6 +254,8 @@ class AntBmsBle :
   void on_status_data_(const std::vector<uint8_t> &data);
   void on_device_info_data_(const std::vector<uint8_t> &data);
   void on_settings_data_(const std::vector<uint8_t> &data);
+  void on_authentication_data_(const std::vector<uint8_t> &data);
+  void on_write_register_ack_data_(const std::vector<uint8_t> &data);
   bool send_(uint8_t function, uint16_t address, uint8_t value, bool authenticate);
   bool authenticate_();
   bool authenticate_variable_(const uint8_t *data, uint8_t data_len);

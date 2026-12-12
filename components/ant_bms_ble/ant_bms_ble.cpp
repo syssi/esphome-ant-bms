@@ -54,12 +54,12 @@ static const uint8_t ANT_EXTRA_SECTION_START = 0xFF;
 static const uint8_t ANT_FRAME_TYPE_STATUS = 0x11;
 static const uint8_t ANT_FRAME_TYPE_DEVICE_INFO = 0x12;
 static const uint8_t ANT_FRAME_TYPE_SYSTEM_LOG = 0x13;
-static const uint8_t ANT_FRAME_TYPE_PERMISSION = 0x14;
+static const uint8_t ANT_FRAME_TYPE_CHIP_ID = 0x14;
 static const uint8_t ANT_FRAME_TYPE_SYSTEM_INFO = 0x15;
 static const uint8_t ANT_FRAME_TYPE_GPS_DATA = 0x16;
 static const uint8_t ANT_FRAME_TYPE_UNKNOWN1 = 0x42;
-static const uint8_t ANT_FRAME_TYPE_UNKNOWN2 = 0x43;
-static const uint8_t ANT_FRAME_TYPE_UNKNOWN3 = 0x61;
+static const uint8_t ANT_FRAME_TYPE_AUTHENTICATION = 0x43;
+static const uint8_t ANT_FRAME_TYPE_WRITE_REGISTER_ACK = 0x61;
 
 static const uint8_t ANT_COMMAND_STATUS = 0x01;
 static const uint8_t ANT_COMMAND_DEVICE_INFO = 0x02;
@@ -540,6 +540,12 @@ void AntBmsBle::on_ant_bms_ble_data_(const uint8_t &function, const std::vector<
       }
       break;
     }
+    case ANT_FRAME_TYPE_AUTHENTICATION:
+      this->on_authentication_data_(data);
+      break;
+    case ANT_FRAME_TYPE_WRITE_REGISTER_ACK:
+      this->on_write_register_ack_data_(data);
+      break;
     default:
       char hex_buf[format_hex_pretty_size(MAX_HEX_DUMP_BYTES)];
       ESP_LOGW(TAG, "Unhandled response received (function 0x%02X): %s", function,
@@ -836,6 +842,31 @@ void AntBmsBle::on_device_info_data_(const std::vector<uint8_t> &data) {
   //  43   1  0x00        Reserved
   //  44   2  0x41 0xF2   CRC unused
   //  46   2  0xAA 0x55   End of frame
+}
+
+void AntBmsBle::on_authentication_data_(const std::vector<uint8_t> &data) {
+  // 0x7E 0xA1 0x43 0x6A 0x01 0x02 0x05 0x00 0x1E 0x5C 0xAA 0x55
+  //  0    1    2    3    4    5    6    7    8    9    10   11
+  // head add  func addr addr len  permission crc crc  end  end
+  if (data.size() < 12 || data[5] < 2) {
+    ESP_LOGW(TAG, "Skipping authentication response because of invalid length");
+    return;
+  }
+
+  ESP_LOGD(TAG, "Authentication response: permission level %u", (unsigned) (data[6] | (uint16_t(data[7]) << 8)));
+}
+
+void AntBmsBle::on_write_register_ack_data_(const std::vector<uint8_t> &data) {
+  // 0x7E 0xA1 0x61 0x04 0x00 0x02 0x01 0x00 0xF2 0x2B 0xAA 0x55    Register 0x04 ACK
+  //  0    1    2    3    4    5    6    7    8    9    10   11
+  // head add  func addr addr len  result    crc  crc  end  end
+  if (data.size() < 12 || data[5] < 2) {
+    ESP_LOGW(TAG, "Skipping write register acknowledgement because of invalid length");
+    return;
+  }
+
+  ESP_LOGD(TAG, "Write register 0x%04X acknowledged: %u", (unsigned) (data[3] | (uint16_t(data[4]) << 8)),
+           (unsigned) (data[6] | (uint16_t(data[7]) << 8)));
 }
 
 void AntBmsBle::on_settings_data_(const std::vector<uint8_t> &data) {
