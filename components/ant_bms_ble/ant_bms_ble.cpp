@@ -289,7 +289,6 @@ struct SettingsRegister {
   const char *name;
   float scale;
   const char *unit;
-  bool is_signed{false};
 };
 static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x0000, "CellOvervoltageProtection", 0.001f, "V"},
@@ -316,26 +315,26 @@ static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x002e, "PackUndervoltageWarningRecovery", 0.1f, "V"},
     {0x0030, "CellVoltageDifferenceWarning", 0.001f, "V"},
     {0x0032, "CellVoltageDifferenceWarningRecovery", 0.001f, "V"},
-    {0x0038, "BatteryChargeOverTemperatureProtection", 1.0f, "°C", true},
-    {0x003a, "BatteryChargeOverTemperatureRecovery", 1.0f, "°C", true},
-    {0x003c, "BatteryDischargeOverTemperatureProtection", 1.0f, "°C", true},
-    {0x003e, "BatteryDischargeOverTemperatureRecovery", 1.0f, "°C", true},
-    {0x0040, "MosfetOverTemperatureProtection", 1.0f, "°C", true},
-    {0x0042, "MosfetOverTemperatureRecovery", 1.0f, "°C", true},
-    {0x0044, "BatteryChargeUnderTemperatureProtection", 1.0f, "°C", true},
-    {0x0046, "BatteryChargeUnderTemperatureRecovery", 1.0f, "°C", true},
-    {0x0048, "BatteryDischargeUnderTemperatureProtection", 1.0f, "°C", true},
-    {0x004a, "BatteryDischargeUnderTemperatureRecovery", 1.0f, "°C", true},
-    {0x004c, "BatteryChargeOverTemperatureWarning", 1.0f, "°C", true},
-    {0x004e, "BatteryChargeOverTemperatureWarningRecovery", 1.0f, "°C", true},
-    {0x0050, "BatteryDischargeOverTemperatureWarning", 1.0f, "°C", true},
-    {0x0052, "BatteryDischargeOverTemperatureWarningRecovery", 1.0f, "°C", true},
-    {0x0054, "MosfetOverTemperatureWarning", 1.0f, "°C", true},
-    {0x0056, "MosfetOverTemperatureWarningRecovery", 1.0f, "°C", true},
-    {0x0058, "BatteryChargeUnderTemperatureWarning", 1.0f, "°C", true},
-    {0x005a, "BatteryChargeUnderTemperatureWarningRecovery", 1.0f, "°C", true},
-    {0x005c, "BatteryDischargeUnderTemperatureWarning", 1.0f, "°C", true},
-    {0x005e, "BatteryDischargeUnderTemperatureWarningRecovery", 1.0f, "°C", true},
+    {0x0038, "BatteryChargeOverTemperatureProtection", 1.0f, "°C"},
+    {0x003a, "BatteryChargeOverTemperatureRecovery", 1.0f, "°C"},
+    {0x003c, "BatteryDischargeOverTemperatureProtection", 1.0f, "°C"},
+    {0x003e, "BatteryDischargeOverTemperatureRecovery", 1.0f, "°C"},
+    {0x0040, "MosfetOverTemperatureProtection", 1.0f, "°C"},
+    {0x0042, "MosfetOverTemperatureRecovery", 1.0f, "°C"},
+    {0x0044, "BatteryChargeUnderTemperatureProtection", 1.0f, "°C"},
+    {0x0046, "BatteryChargeUnderTemperatureRecovery", 1.0f, "°C"},
+    {0x0048, "BatteryDischargeUnderTemperatureProtection", 1.0f, "°C"},
+    {0x004a, "BatteryDischargeUnderTemperatureRecovery", 1.0f, "°C"},
+    {0x004c, "BatteryChargeOverTemperatureWarning", 1.0f, "°C"},
+    {0x004e, "BatteryChargeOverTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x0050, "BatteryDischargeOverTemperatureWarning", 1.0f, "°C"},
+    {0x0052, "BatteryDischargeOverTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x0054, "MosfetOverTemperatureWarning", 1.0f, "°C"},
+    {0x0056, "MosfetOverTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x0058, "BatteryChargeUnderTemperatureWarning", 1.0f, "°C"},
+    {0x005a, "BatteryChargeUnderTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x005c, "BatteryDischargeUnderTemperatureWarning", 1.0f, "°C"},
+    {0x005e, "BatteryDischargeUnderTemperatureWarningRecovery", 1.0f, "°C"},
     {0x0068, "ChargeOvercurrentProtection", 0.1f, "A"},
     {0x006a, "ChargeOvercurrentProtectionDelay", 1.0f, "s"},
     {0x006c, "DischargeOvercurrentProtection", 0.1f, "A"},
@@ -392,6 +391,9 @@ static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x017c, "PulseValue", 1.0f, ""},
     {0x017e, "SecondaryModuleNum", 1.0f, ""},
 };
+
+// The temperature protection and warning thresholds (0x0038 ... 0x005E) are signed
+static bool is_signed_settings_register(uint16_t address) { return address >= 0x0038 && address <= 0x005E; }
 
 #ifdef USE_ESP32
 void AntBmsBle::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
@@ -932,7 +934,7 @@ void AntBmsBle::on_settings_data_(const std::vector<uint8_t> &data) {
       ESP_LOGI(TAG, "  %s: not configured", p.name);
       return;
     }
-    float value = (p.is_signed && data_len != 4) ? (int16_t) raw * p.scale : raw * p.scale;
+    float value = (is_signed_settings_register(address) && data_len != 4) ? (int16_t) raw * p.scale : raw * p.scale;
     ESP_LOGI(TAG, "  %s: %.3f %s", p.name, value, p.unit);
     return;
   }
