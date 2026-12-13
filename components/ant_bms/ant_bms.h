@@ -238,6 +238,8 @@ class AntBms : public uart::UARTDevice, public PollingComponent {
   void on_status_data_(const std::vector<uint8_t> &data);
   void on_device_info_data_(const std::vector<uint8_t> &data);
   void on_settings_data_(const std::vector<uint8_t> &data);
+  void on_authentication_data_(const std::vector<uint8_t> &data);
+  void on_write_register_ack_data_(const std::vector<uint8_t> &data);
   bool parse_ant_bms_byte_(uint8_t byte);
   void authenticate_();
   void authenticate_variable_(const uint8_t *data, uint8_t data_len);

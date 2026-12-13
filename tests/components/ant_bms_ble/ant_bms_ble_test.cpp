@@ -631,6 +631,50 @@ TEST(AntBmsBleStatusDataTest, NullSensorsDoNotCrash) {
   bms.assemble(DEVICE_INFO_FRAME.data(), DEVICE_INFO_FRAME.size());
 }
 
+// ── Authentication and write register acknowledgement ─────────────────────────
+
+// Responses to the password (function 0x23) and the write register command (function 0x51)
+static const std::vector<uint8_t> AUTHENTICATION_RESPONSE = {
+    0x7E, 0xA1, 0x43, 0x6A, 0x01, 0x02, 0x05, 0x00, 0x1E, 0x5C, 0xAA, 0x55,
+};
+static const std::vector<uint8_t> WRITE_REGISTER_ACK = {
+    0x7E, 0xA1, 0x61, 0x04, 0x00, 0x02, 0x01, 0x00, 0xF2, 0x2B, 0xAA, 0x55,
+};
+
+TEST(AntBmsBleResponseTest, AuthenticationResponse) {
+  TestableAntBmsBle bms;
+  binary_sensor::BinarySensor online;
+  bms.set_online_status_binary_sensor(&online);
+
+  bms.assemble(AUTHENTICATION_RESPONSE.data(), AUTHENTICATION_RESPONSE.size());
+
+  EXPECT_TRUE(online.state);
+}
+
+TEST(AntBmsBleResponseTest, WriteRegisterAck) {
+  TestableAntBmsBle bms;
+  binary_sensor::BinarySensor online;
+  bms.set_online_status_binary_sensor(&online);
+
+  bms.assemble(WRITE_REGISTER_ACK.data(), WRITE_REGISTER_ACK.size());
+
+  EXPECT_TRUE(online.state);
+}
+
+TEST(AntBmsBleResponseTest, ShortResponsesDoNotCrash) {
+  TestableAntBmsBle bms;
+  // Valid frames with a data length of 0
+  std::vector<uint8_t> auth = {0x7E, 0xA1, 0x43, 0x6A, 0x01, 0x00, 0x00, 0x00, 0xAA, 0x55};
+  std::vector<uint8_t> ack = {0x7E, 0xA1, 0x61, 0x04, 0x00, 0x00, 0x00, 0x00, 0xAA, 0x55};
+  for (auto *frame : {&auth, &ack}) {
+    uint16_t crc = TestableAntBmsBle::crc16(frame->data() + 1, 5);
+    (*frame)[6] = crc >> 0;
+    (*frame)[7] = crc >> 8;
+  }
+  bms.assemble(auth.data(), auth.size());
+  bms.assemble(ack.data(), ack.size());
+}
+
 // -- Frame builder ------------------------------------------------------------
 
 TEST(AntBmsBleFrameBuilderTest, CurrentZero) {
