@@ -251,7 +251,7 @@ class AntBms : public uart::UARTDevice, public PollingComponent {
   void reset_online_status_tracker_();
   void track_online_status_();
 
-  static uint16_t crc16(const uint8_t *data, uint8_t len) {
+  static uint16_t crc16(const uint8_t *data, uint16_t len) {
     uint16_t crc = 0xFFFF;
     while (len--) {
       crc ^= *data++;
