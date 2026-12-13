@@ -357,6 +357,75 @@ TEST(AntBmsStatusDataTest, RemainingTimeMissingInOlderFirmware) {
   EXPECT_TRUE(std::isnan(discharging.state));
 }
 
+// -- MOSFET voltages and battery type ----------------------------------------
+
+TEST(AntBmsStatusDataTest, MosfetVoltages) {
+  TestableAntBms bms;
+  sensor::Sensor ds, discharge_drive, charge_drive;
+  bms.set_mosfet_ds_voltage_sensor(&ds);
+  bms.set_discharge_mosfet_drive_voltage_sensor(&discharge_drive);
+  bms.set_charge_mosfet_drive_voltage_sensor(&charge_drive);
+
+  bms.on_ant_bms_data(STATUS_FRAME_16S);
+
+  EXPECT_NEAR(ds.state, 0.0f, 0.01f);
+  EXPECT_NEAR(discharge_drive.state, 12.8f, 0.01f);
+  EXPECT_NEAR(charge_drive.state, 12.2f, 0.01f);
+}
+
+TEST(AntBmsStatusDataTest, BatteryType) {
+  TestableAntBms bms;
+  text_sensor::TextSensor battery_type;
+  bms.set_battery_type_text_sensor(&battery_type);
+
+  bms.on_ant_bms_data(STATUS_FRAME_16S);
+
+  EXPECT_EQ(battery_type.state, "Lithium iron phosphate");
+}
+
+// Derived from STATUS_FRAME_16S: battery type at byte 130 (94 + 2 * cells + 2 * temperature sensors) replaced.
+static std::vector<uint8_t> status_frame_with_battery_type(uint16_t battery_type) {
+  std::vector<uint8_t> frame = STATUS_FRAME_16S;
+  frame[130] = battery_type >> 0;
+  frame[131] = battery_type >> 8;
+  return frame;
+}
+
+TEST(AntBmsStatusDataTest, MosfetVoltagesAndBatteryType20S) {
+  TestableAntBms bms;
+  sensor::Sensor ds, discharge_drive, charge_drive;
+  text_sensor::TextSensor battery_type;
+  bms.set_mosfet_ds_voltage_sensor(&ds);
+  bms.set_discharge_mosfet_drive_voltage_sensor(&discharge_drive);
+  bms.set_charge_mosfet_drive_voltage_sensor(&charge_drive);
+  bms.set_battery_type_text_sensor(&battery_type);
+
+  bms.on_ant_bms_data(STATUS_FRAME_20S_REMAINING_TIME);
+
+  EXPECT_NEAR(ds.state, 0.0f, 0.01f);
+  EXPECT_NEAR(discharge_drive.state, 12.9f, 0.01f);
+  EXPECT_NEAR(charge_drive.state, 12.4f, 0.01f);
+  EXPECT_EQ(battery_type.state, "Ternary lithium");
+}
+
+TEST(AntBmsStatusDataTest, BatteryTypeSodiumAndUnknown) {
+  TestableAntBms bms;
+  text_sensor::TextSensor battery_type;
+  bms.set_battery_type_text_sensor(&battery_type);
+
+  auto sodium = status_frame_with_battery_type(0xFAF6);
+  bms.on_ant_bms_data(sodium);
+  EXPECT_EQ(battery_type.state, "Sodium-ion");
+
+  auto unknown = status_frame_with_battery_type(0xFAF7);
+  bms.on_ant_bms_data(unknown);
+  EXPECT_EQ(battery_type.state, "Unknown");
+
+  auto below = status_frame_with_battery_type(0xFAF0);
+  bms.on_ant_bms_data(below);
+  EXPECT_EQ(battery_type.state, "Unknown");
+}
+
 // -- Accumulated capacity -----------------------------------------------------
 
 TEST(AntBmsStatusDataTest, AccumulatedCapacity) {

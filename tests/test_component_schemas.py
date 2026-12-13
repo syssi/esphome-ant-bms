@@ -64,7 +64,7 @@ class TestSensorLists:
         assert sensor.CONF_TOTAL_DISCHARGING_TIME in sensor.SENSOR_DEFS
         assert sensor.CONF_TOTAL_CHARGING_TIME in sensor.SENSOR_DEFS
         assert sensor.CONF_BALANCED_CELL_BITMASK in sensor.SENSOR_DEFS
-        assert len(sensor.SENSOR_DEFS) == 27
+        assert len(sensor.SENSOR_DEFS) == 30
 
     def test_no_cell_keys_in_sensor_defs(self):
         for key in sensor.SENSOR_DEFS:
@@ -104,7 +104,8 @@ class TestTextSensorConstants:
         assert text_sensor.CONF_WARNINGS in text_sensor.TEXT_SENSORS
         assert text_sensor.CONF_PROTECTIONS_BITMASK_HEX in text_sensor.TEXT_SENSORS
         assert text_sensor.CONF_WARNINGS_BITMASK_HEX in text_sensor.TEXT_SENSORS
-        assert len(text_sensor.TEXT_SENSORS) == 13
+        assert text_sensor.CONF_BATTERY_TYPE in text_sensor.TEXT_SENSORS
+        assert len(text_sensor.TEXT_SENSORS) == 14
 
     def test_ble_text_sensors_list(self):
         assert ble_text_sensor.CONF_CHARGE_MOSFET_STATUS in ble_text_sensor.TEXT_SENSORS
@@ -116,7 +117,8 @@ class TestTextSensorConstants:
             ble_text_sensor.CONF_PROTECTIONS_BITMASK_HEX in ble_text_sensor.TEXT_SENSORS
         )
         assert ble_text_sensor.CONF_WARNINGS_BITMASK_HEX in ble_text_sensor.TEXT_SENSORS
-        assert len(ble_text_sensor.TEXT_SENSORS) == 13
+        assert ble_text_sensor.CONF_BATTERY_TYPE in ble_text_sensor.TEXT_SENSORS
+        assert len(ble_text_sensor.TEXT_SENSORS) == 14
 
 
 class TestSwitchConstants:

@@ -11,6 +11,7 @@ from esphome.const import (
     DEVICE_CLASS_POWER,
     DEVICE_CLASS_TEMPERATURE,
     DEVICE_CLASS_VOLTAGE,
+    ENTITY_CATEGORY_DIAGNOSTIC,
     ICON_EMPTY,
     ICON_TIMELAPSE,
     STATE_CLASS_MEASUREMENT,
@@ -58,6 +59,9 @@ CONF_TOTAL_CHARGING_TIME = "total_charging_time"
 CONF_BALANCED_CELL_BITMASK = "balanced_cell_bitmask"
 CONF_REMAINING_CHARGING_TIME = "remaining_charging_time"
 CONF_REMAINING_DISCHARGING_TIME = "remaining_discharging_time"
+CONF_MOSFET_DS_VOLTAGE = "mosfet_ds_voltage"
+CONF_DISCHARGE_MOSFET_DRIVE_VOLTAGE = "discharge_mosfet_drive_voltage"
+CONF_CHARGE_MOSFET_DRIVE_VOLTAGE = "charge_mosfet_drive_voltage"
 
 ICON_CURRENT_DC = "mdi:current-dc"
 ICON_BATTERY_STRINGS = "mdi:car-battery"
@@ -277,6 +281,30 @@ SENSOR_DEFS = {
         "accuracy_decimals": 0,
         "device_class": DEVICE_CLASS_DURATION,
         "state_class": STATE_CLASS_MEASUREMENT,
+    },
+    CONF_MOSFET_DS_VOLTAGE: {
+        "unit_of_measurement": UNIT_VOLT,
+        "icon": ICON_EMPTY,
+        "accuracy_decimals": 1,
+        "device_class": DEVICE_CLASS_VOLTAGE,
+        "state_class": STATE_CLASS_MEASUREMENT,
+        "entity_category": ENTITY_CATEGORY_DIAGNOSTIC,
+    },
+    CONF_DISCHARGE_MOSFET_DRIVE_VOLTAGE: {
+        "unit_of_measurement": UNIT_VOLT,
+        "icon": ICON_EMPTY,
+        "accuracy_decimals": 1,
+        "device_class": DEVICE_CLASS_VOLTAGE,
+        "state_class": STATE_CLASS_MEASUREMENT,
+        "entity_category": ENTITY_CATEGORY_DIAGNOSTIC,
+    },
+    CONF_CHARGE_MOSFET_DRIVE_VOLTAGE: {
+        "unit_of_measurement": UNIT_VOLT,
+        "icon": ICON_EMPTY,
+        "accuracy_decimals": 1,
+        "device_class": DEVICE_CLASS_VOLTAGE,
+        "state_class": STATE_CLASS_MEASUREMENT,
+        "entity_category": ENTITY_CATEGORY_DIAGNOSTIC,
     },
 }
 

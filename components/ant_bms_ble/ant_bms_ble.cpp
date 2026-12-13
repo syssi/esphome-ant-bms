@@ -258,6 +258,17 @@ static std::string bitmask_to_string(const char *const messages[], uint8_t messa
   return values;
 }
 
+static const uint16_t BATTERY_TYPE_OFFSET = 0xFAF1;
+static const uint8_t BATTERY_TYPES_SIZE = 6;
+static constexpr const char *const BATTERY_TYPES[BATTERY_TYPES_SIZE] = {
+    "Ternary lithium",         // 0xFAF1
+    "Lithium iron phosphate",  // 0xFAF2
+    "Lithium titanate",        // 0xFAF3
+    "Custom",                  // 0xFAF4
+    "None",                    // 0xFAF5
+    "Sodium-ion",              // 0xFAF6
+};
+
 struct SettingsRegister {
   uint16_t address;
   const char *name;
@@ -700,12 +711,27 @@ void AntBmsBle::on_status_data_(const std::vector<uint8_t> &data) {
   // 120   2  0x11 0x10              Average cell voltage
   this->publish_state_(this->average_cell_voltage_sensor_, ant_get_16bit(84 + offset) * 0.001f);
 
-  // 122   2  0x02 0x00              Discharge MOSFET, voltage between D-S
-  // 124   2  0x70 0x00              Drive voltage (discharge MOSFET)
-  // 126   2  0x03 0x00              Drive voltage (charge MOSFET)
-  // 128   2  0xAC 0x02              F40com
-  // 130   2  0xF1 0xFA              Battery type (0xfaf1: Ternary Lithium, 0xfaf2: Lithium Iron Phosphate,
-  //                                               0xfaf3: Lithium Titanate, 0xfaf4: Custom)
+  // 122   2  0x02 0x00              Discharge MOSFET, voltage between D-S             V     0.1
+  this->publish_state_(this->mosfet_ds_voltage_sensor_, ant_get_16bit(86 + offset) * 0.1f);
+
+  // 124   2  0x70 0x00              Drive voltage (discharge MOSFET)                  V     0.1
+  this->publish_state_(this->discharge_mosfet_drive_voltage_sensor_, ant_get_16bit(88 + offset) * 0.1f);
+
+  // 126   2  0x03 0x00              Drive voltage (charge MOSFET)                     V     0.1
+  this->publish_state_(this->charge_mosfet_drive_voltage_sensor_, ant_get_16bit(90 + offset) * 0.1f);
+
+  // 128   2  0xAC 0x02              F40com (comparator initial value at zero current)
+
+  // 130   2  0xF1 0xFA              Battery type (0xFAF1: Ternary lithium, 0xFAF2: Lithium iron phosphate,
+  //                                               0xFAF3: Lithium titanate, 0xFAF4: Custom, 0xFAF5: None,
+  //                                               0xFAF6: Sodium-ion)
+  uint16_t raw_battery_type = ant_get_16bit(94 + offset);
+  if (raw_battery_type >= BATTERY_TYPE_OFFSET && raw_battery_type - BATTERY_TYPE_OFFSET < BATTERY_TYPES_SIZE) {
+    this->publish_state_(this->battery_type_text_sensor_, BATTERY_TYPES[raw_battery_type - BATTERY_TYPE_OFFSET]);
+  } else {
+    this->publish_state_(this->battery_type_text_sensor_, "Unknown");
+  }
+
   // 132   4  0x7D 0x2E 0x00 0x00    Total discharging capacity
   this->publish_state_(this->total_discharging_capacity_sensor_, ant_get_32bit(96 + offset) * 0.001f);
 
@@ -828,6 +854,7 @@ void AntBmsBle::publish_device_unavailable_() {
   this->publish_state_(this->warnings_text_sensor_, "Offline");
   this->publish_state_(this->protections_bitmask_hex_text_sensor_, "Offline");
   this->publish_state_(this->warnings_bitmask_hex_text_sensor_, "Offline");
+  this->publish_state_(this->battery_type_text_sensor_, "Offline");
 
   this->publish_state_(battery_strings_sensor_, NAN);
   this->publish_state_(current_sensor_, NAN);
@@ -855,6 +882,9 @@ void AntBmsBle::publish_device_unavailable_() {
   this->publish_state_(balanced_cell_bitmask_sensor_, NAN);
   this->publish_state_(remaining_charging_time_sensor_, NAN);
   this->publish_state_(remaining_discharging_time_sensor_, NAN);
+  this->publish_state_(mosfet_ds_voltage_sensor_, NAN);
+  this->publish_state_(discharge_mosfet_drive_voltage_sensor_, NAN);
+  this->publish_state_(charge_mosfet_drive_voltage_sensor_, NAN);
 
   for (auto &temperature : this->temperatures_) {
     this->publish_state_(temperature.temperature_sensor_, NAN);
@@ -933,6 +963,9 @@ void AntBmsBle::dump_config() {  // NOLINT(google-readability-function-size,read
   LOG_SENSOR("", "Balanced Cell Bitmask", this->balanced_cell_bitmask_sensor_);
   LOG_SENSOR("", "Remaining Charging Time", this->remaining_charging_time_sensor_);
   LOG_SENSOR("", "Remaining Discharging Time", this->remaining_discharging_time_sensor_);
+  LOG_SENSOR("", "MOSFET D-S Voltage", this->mosfet_ds_voltage_sensor_);
+  LOG_SENSOR("", "Discharge MOSFET Drive Voltage", this->discharge_mosfet_drive_voltage_sensor_);
+  LOG_SENSOR("", "Charge MOSFET Drive Voltage", this->charge_mosfet_drive_voltage_sensor_);
 
   LOG_TEXT_SENSOR("", "Discharge Mosfet Status", this->discharge_mosfet_status_text_sensor_);
   LOG_TEXT_SENSOR("", "Charge Mosfet Status", this->charge_mosfet_status_text_sensor_);
@@ -947,6 +980,7 @@ void AntBmsBle::dump_config() {  // NOLINT(google-readability-function-size,read
   LOG_TEXT_SENSOR("", "Warnings", this->warnings_text_sensor_);
   LOG_TEXT_SENSOR("", "Protections Bitmask Hex", this->protections_bitmask_hex_text_sensor_);
   LOG_TEXT_SENSOR("", "Warnings Bitmask Hex", this->warnings_bitmask_hex_text_sensor_);
+  LOG_TEXT_SENSOR("", "Battery Type", this->battery_type_text_sensor_);
 
   LOG_SWITCH("", "Charging", this->charging_switch_);
   LOG_SWITCH("", "Discharging", this->discharging_switch_);

@@ -112,6 +112,15 @@ class AntBmsBle :
   void set_remaining_discharging_time_sensor(sensor::Sensor *remaining_discharging_time_sensor) {
     remaining_discharging_time_sensor_ = remaining_discharging_time_sensor;
   }
+  void set_mosfet_ds_voltage_sensor(sensor::Sensor *mosfet_ds_voltage_sensor) {
+    mosfet_ds_voltage_sensor_ = mosfet_ds_voltage_sensor;
+  }
+  void set_discharge_mosfet_drive_voltage_sensor(sensor::Sensor *discharge_mosfet_drive_voltage_sensor) {
+    discharge_mosfet_drive_voltage_sensor_ = discharge_mosfet_drive_voltage_sensor;
+  }
+  void set_charge_mosfet_drive_voltage_sensor(sensor::Sensor *charge_mosfet_drive_voltage_sensor) {
+    charge_mosfet_drive_voltage_sensor_ = charge_mosfet_drive_voltage_sensor;
+  }
 
   void set_device_model_text_sensor(text_sensor::TextSensor *device_model_text_sensor) {
     device_model_text_sensor_ = device_model_text_sensor;
@@ -130,6 +139,9 @@ class AntBmsBle :
   }
   void set_warnings_bitmask_hex_text_sensor(text_sensor::TextSensor *warnings_bitmask_hex_text_sensor) {
     warnings_bitmask_hex_text_sensor_ = warnings_bitmask_hex_text_sensor;
+  }
+  void set_battery_type_text_sensor(text_sensor::TextSensor *battery_type_text_sensor) {
+    battery_type_text_sensor_ = battery_type_text_sensor;
   }
   void set_charge_mosfet_status_text_sensor(text_sensor::TextSensor *charge_mosfet_status_text_sensor) {
     charge_mosfet_status_text_sensor_ = charge_mosfet_status_text_sensor;
@@ -198,6 +210,9 @@ class AntBmsBle :
   sensor::Sensor *balanced_cell_bitmask_sensor_{nullptr};
   sensor::Sensor *remaining_charging_time_sensor_{nullptr};
   sensor::Sensor *remaining_discharging_time_sensor_{nullptr};
+  sensor::Sensor *mosfet_ds_voltage_sensor_{nullptr};
+  sensor::Sensor *discharge_mosfet_drive_voltage_sensor_{nullptr};
+  sensor::Sensor *charge_mosfet_drive_voltage_sensor_{nullptr};
 
   switch_::Switch *charging_switch_{nullptr};
   switch_::Switch *discharging_switch_{nullptr};
@@ -217,6 +232,7 @@ class AntBmsBle :
   text_sensor::TextSensor *warnings_text_sensor_{nullptr};
   text_sensor::TextSensor *protections_bitmask_hex_text_sensor_{nullptr};
   text_sensor::TextSensor *warnings_bitmask_hex_text_sensor_{nullptr};
+  text_sensor::TextSensor *battery_type_text_sensor_{nullptr};
 
   struct Cell {
     sensor::Sensor *cell_voltage_sensor_{nullptr};

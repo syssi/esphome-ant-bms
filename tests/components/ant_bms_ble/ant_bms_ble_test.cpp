@@ -386,6 +386,78 @@ TEST(AntBmsBleStatusDataTest, RemainingTimeMissingInOlderFirmware) {
   EXPECT_TRUE(std::isnan(discharging.state));
 }
 
+// ── MOSFET voltages and battery type ──────────────────────────────────────────
+
+TEST(AntBmsBleStatusDataTest, MosfetVoltages) {
+  TestableAntBmsBle bms;
+  sensor::Sensor ds, discharge_drive, charge_drive;
+  bms.set_mosfet_ds_voltage_sensor(&ds);
+  bms.set_discharge_mosfet_drive_voltage_sensor(&discharge_drive);
+  bms.set_charge_mosfet_drive_voltage_sensor(&charge_drive);
+
+  bms.assemble(STATUS_FRAME_16S.data(), STATUS_FRAME_16S.size());
+
+  EXPECT_NEAR(ds.state, 0.0f, 0.01f);
+  EXPECT_NEAR(discharge_drive.state, 12.8f, 0.01f);
+  EXPECT_NEAR(charge_drive.state, 12.2f, 0.01f);
+}
+
+TEST(AntBmsBleStatusDataTest, BatteryType) {
+  TestableAntBmsBle bms;
+  text_sensor::TextSensor battery_type;
+  bms.set_battery_type_text_sensor(&battery_type);
+
+  bms.assemble(STATUS_FRAME_16S.data(), STATUS_FRAME_16S.size());
+
+  EXPECT_EQ(battery_type.state, "Lithium iron phosphate");
+}
+
+// Derived from STATUS_FRAME_16S: battery type at byte 130 (94 + 2 * cells + 2 * temperature sensors) replaced.
+static std::vector<uint8_t> status_frame_with_battery_type(uint16_t battery_type) {
+  std::vector<uint8_t> frame = STATUS_FRAME_16S;
+  frame[130] = battery_type >> 0;
+  frame[131] = battery_type >> 8;
+  uint16_t crc = TestableAntBmsBle::crc16(frame.data() + 1, frame.size() - 5);
+  frame[frame.size() - 4] = crc >> 0;
+  frame[frame.size() - 3] = crc >> 8;
+  return frame;
+}
+
+TEST(AntBmsBleStatusDataTest, MosfetVoltagesAndBatteryType20S) {
+  TestableAntBmsBle bms;
+  sensor::Sensor ds, discharge_drive, charge_drive;
+  text_sensor::TextSensor battery_type;
+  bms.set_mosfet_ds_voltage_sensor(&ds);
+  bms.set_discharge_mosfet_drive_voltage_sensor(&discharge_drive);
+  bms.set_charge_mosfet_drive_voltage_sensor(&charge_drive);
+  bms.set_battery_type_text_sensor(&battery_type);
+
+  bms.assemble(STATUS_FRAME_20S_REMAINING_TIME.data(), STATUS_FRAME_20S_REMAINING_TIME.size());
+
+  EXPECT_NEAR(ds.state, 0.0f, 0.01f);
+  EXPECT_NEAR(discharge_drive.state, 12.9f, 0.01f);
+  EXPECT_NEAR(charge_drive.state, 12.4f, 0.01f);
+  EXPECT_EQ(battery_type.state, "Ternary lithium");
+}
+
+TEST(AntBmsBleStatusDataTest, BatteryTypeSodiumAndUnknown) {
+  TestableAntBmsBle bms;
+  text_sensor::TextSensor battery_type;
+  bms.set_battery_type_text_sensor(&battery_type);
+
+  auto sodium = status_frame_with_battery_type(0xFAF6);
+  bms.assemble(sodium.data(), sodium.size());
+  EXPECT_EQ(battery_type.state, "Sodium-ion");
+
+  auto unknown = status_frame_with_battery_type(0xFAF7);
+  bms.assemble(unknown.data(), unknown.size());
+  EXPECT_EQ(battery_type.state, "Unknown");
+
+  auto below = status_frame_with_battery_type(0xFAF0);
+  bms.assemble(below.data(), below.size());
+  EXPECT_EQ(battery_type.state, "Unknown");
+}
+
 // ── Total capacity ──────────────────────────────────────────────────────
 
 TEST(AntBmsBleStatusDataTest, AccumulatedCapacity) {

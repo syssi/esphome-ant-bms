@@ -194,6 +194,12 @@ sensor:
       name: "remaining charging time"
     remaining_discharging_time:
       name: "remaining discharging time"
+    mosfet_ds_voltage:
+      name: "mosfet ds voltage"
+    discharge_mosfet_drive_voltage:
+      name: "discharge mosfet drive voltage"
+    charge_mosfet_drive_voltage:
+      name: "charge mosfet drive voltage"
 
 text_sensor:
   - platform: ant_bms
@@ -224,6 +230,8 @@ text_sensor:
       name: "protections bitmask hex"
     warnings_bitmask_hex:
       name: "warnings bitmask hex"
+    battery_type:
+      name: "battery type"
 
 switch:
   - platform: ant_bms
