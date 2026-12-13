@@ -300,6 +300,63 @@ TEST(AntBmsStatusDataTest, ProtectionsHighWordAndUnknownBits) {
   EXPECT_EQ(warnings_hex.state, "0x0000100001800080");
 }
 
+// -- Remaining time ----------------------------------------------------------
+
+// Derived from STATUS_FRAME_16S, as sent by newer firmware: the payload is extended by the charging
+// time (4 bytes), the charging time interval (4 bytes), the remaining charging time (0x00F0 = 240 min)
+// and the remaining discharging time (0x0BB8 = 3000 min).
+static std::vector<uint8_t> status_frame_with_remaining_time() {
+  std::vector<uint8_t> frame(STATUS_FRAME_16S.begin(), STATUS_FRAME_16S.end() - 4);
+  frame[5] += 12;
+  const uint8_t extension[] = {0x10, 0x0E, 0x00, 0x00, 0x2C, 0x01, 0x00, 0x00, 0xF0, 0x00, 0xB8, 0x0B};
+  frame.insert(frame.end(), std::begin(extension), std::end(extension));
+  frame.insert(frame.end(), {0x00, 0x00, 0xAA, 0x55});
+  return frame;
+}
+
+TEST(AntBmsStatusDataTest, RemainingTime) {
+  TestableAntBms bms;
+  sensor::Sensor charging, discharging, total;
+  bms.set_remaining_charging_time_sensor(&charging);
+  bms.set_remaining_discharging_time_sensor(&discharging);
+  bms.set_total_voltage_sensor(&total);
+
+  auto frame = status_frame_with_remaining_time();
+  bms.on_ant_bms_data(frame);
+
+  EXPECT_NEAR(total.state, 52.84f, 0.01f);
+  EXPECT_FLOAT_EQ(charging.state, 240.0f);
+  EXPECT_FLOAT_EQ(discharging.state, 3000.0f);
+}
+
+TEST(AntBmsStatusDataTest, RemainingTimeCapture) {
+  TestableAntBms bms;
+  sensor::Sensor charging, discharging, total, strings;
+  bms.set_remaining_charging_time_sensor(&charging);
+  bms.set_remaining_discharging_time_sensor(&discharging);
+  bms.set_total_voltage_sensor(&total);
+  bms.set_battery_strings_sensor(&strings);
+
+  bms.on_ant_bms_data(STATUS_FRAME_20S_REMAINING_TIME);
+
+  EXPECT_FLOAT_EQ(strings.state, 20.0f);
+  EXPECT_NEAR(total.state, 84.35f, 0.01f);
+  EXPECT_FLOAT_EQ(charging.state, 0.0f);
+  EXPECT_FLOAT_EQ(discharging.state, 2182.0f);
+}
+
+TEST(AntBmsStatusDataTest, RemainingTimeMissingInOlderFirmware) {
+  TestableAntBms bms;
+  sensor::Sensor charging, discharging;
+  bms.set_remaining_charging_time_sensor(&charging);
+  bms.set_remaining_discharging_time_sensor(&discharging);
+
+  bms.on_ant_bms_data(STATUS_FRAME_16S);
+
+  EXPECT_TRUE(std::isnan(charging.state));
+  EXPECT_TRUE(std::isnan(discharging.state));
+}
+
 // -- Accumulated capacity -----------------------------------------------------
 
 TEST(AntBmsStatusDataTest, AccumulatedCapacity) {

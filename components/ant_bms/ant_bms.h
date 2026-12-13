@@ -93,6 +93,12 @@ class AntBms : public uart::UARTDevice, public PollingComponent {
   void set_balanced_cell_bitmask_sensor(sensor::Sensor *balanced_cell_bitmask_sensor) {
     balanced_cell_bitmask_sensor_ = balanced_cell_bitmask_sensor;
   }
+  void set_remaining_charging_time_sensor(sensor::Sensor *remaining_charging_time_sensor) {
+    remaining_charging_time_sensor_ = remaining_charging_time_sensor;
+  }
+  void set_remaining_discharging_time_sensor(sensor::Sensor *remaining_discharging_time_sensor) {
+    remaining_discharging_time_sensor_ = remaining_discharging_time_sensor;
+  }
 
   void set_device_model_text_sensor(text_sensor::TextSensor *device_model_text_sensor) {
     device_model_text_sensor_ = device_model_text_sensor;
@@ -177,6 +183,8 @@ class AntBms : public uart::UARTDevice, public PollingComponent {
   sensor::Sensor *total_discharging_time_sensor_{nullptr};
   sensor::Sensor *total_charging_time_sensor_{nullptr};
   sensor::Sensor *balanced_cell_bitmask_sensor_{nullptr};
+  sensor::Sensor *remaining_charging_time_sensor_{nullptr};
+  sensor::Sensor *remaining_discharging_time_sensor_{nullptr};
 
   switch_::Switch *charging_switch_{nullptr};
   switch_::Switch *discharging_switch_{nullptr};

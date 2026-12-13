@@ -282,6 +282,12 @@ sensor:
     balanced_cell_bitmask:
       name: "balanced cell bitmask"
       device_id: device0
+    remaining_charging_time:
+      name: "remaining charging time"
+      device_id: device0
+    remaining_discharging_time:
+      name: "remaining discharging time"
+      device_id: device0
 
   - platform: ant_bms
     ant_bms_id: bms1
@@ -473,6 +479,12 @@ sensor:
       device_id: device1
     balanced_cell_bitmask:
       name: "balanced cell bitmask"
+      device_id: device1
+    remaining_charging_time:
+      name: "remaining charging time"
+      device_id: device1
+    remaining_discharging_time:
+      name: "remaining discharging time"
       device_id: device1
 
 text_sensor:
