@@ -38,6 +38,18 @@ TEST(AntBmsUartHelperTest, FrameBuilderReproducesCapturedFrames) {
   EXPECT_EQ(with_valid_crc(STATUS_FRAME_20S_REMAINING_TIME), STATUS_FRAME_20S_REMAINING_TIME);
   EXPECT_EQ(build_frame(0x12, 0x0000, {0x36, 0x10}), SETTINGS_RESP_CELL_HIGH_PROTECT);
   EXPECT_EQ(build_frame(0x61, 0x0004, {0x01, 0x00}), REGISTER_ACK);
+
+  // Captured frames with extra section: FF 0B 00 00 (no extra data) and the extra CRC
+  EXPECT_EQ(with_extra_section(
+                build_frame(0x12, 0x026C,
+                            std::vector<uint8_t>(DEVICE_INFO_FRAME.begin() + 6, DEVICE_INFO_FRAME.begin() + 38)),
+                0x0B, {}),
+            DEVICE_INFO_FRAME);
+  EXPECT_EQ(with_extra_section(build_frame(0x12, 0x0000,
+                                           std::vector<uint8_t>(SETTINGS_RESP_BLOCK_WITH_EXTRA_SECTION.begin() + 6,
+                                                                SETTINGS_RESP_BLOCK_WITH_EXTRA_SECTION.begin() + 62)),
+                               0x0B, {}),
+            SETTINGS_RESP_BLOCK_WITH_EXTRA_SECTION);
 }
 
 TEST(AntBmsUartHelperTest, TotalVoltageMarker) {
@@ -210,11 +222,11 @@ TEST_F(AntBmsUartTest, FrameAfterCrcErrorInSameBurst) {
   EXPECT_NEAR(rec_.total_voltages[0], 50.02f, 0.001f);
 }
 
-// A single flipped bit anywhere in the header, the payload or the CRC must never let a frame through. The next
-// poll cycle has to be parsed again.
+// A single flipped bit anywhere in the frame must never let a frame through. The next poll cycle has to be parsed
+// again.
 TEST_F(AntBmsUartTest, BitErrorAnywhereIsRejected) {
   const auto good = status_16s(5001);
-  for (size_t pos = 0; pos < good.size() - 2; pos++) {
+  for (size_t pos = 0; pos < good.size(); pos++) {
     for (uint8_t mask : {0x01, 0x80}) {
       UartAntBms bms;
       FrameRecorder rec(bms);
@@ -271,6 +283,118 @@ TEST_F(AntBmsUartTest, NoiseBetweenPollCycles) {
     receive(bms, STATUS_FRAME_16S);
     EXPECT_EQ(rec.total_voltages.size(), 1u) << "noise of " << noise.size() << " bytes";
   }
+}
+
+// -- Frames with extra section ------------------------------------------------
+
+TEST_F(AntBmsUartTest, CapturedDeviceInfoFrame) {
+  receive(bms_, DEVICE_INFO_FRAME);
+  EXPECT_THAT(rec_.device_models, ElementsAre("16ZM"));
+  EXPECT_THAT(bms_.rx_buffer_, IsEmpty());
+}
+
+TEST_F(AntBmsUartTest, CapturedSettingsBlock) {
+  receive(bms_, SETTINGS_RESP_BLOCK_WITH_EXTRA_SECTION);
+  EXPECT_TRUE(rec_.dispatched());
+  EXPECT_THAT(bms_.rx_buffer_, IsEmpty());
+}
+
+// The extra section is stripped, the status frame handler gets the plain frame
+TEST_F(AntBmsUartTest, StatusFrameWithExtraSection) {
+  receive(bms_, with_extra_section(status_16s(5001)));
+  ASSERT_EQ(rec_.total_voltages.size(), 1u);
+  EXPECT_NEAR(rec_.total_voltages[0], 50.01f, 0.001f);
+  EXPECT_THAT(bms_.rx_buffer_, IsEmpty());
+}
+
+// The parser used to stop after the first CRC. The remaining extra section bytes then broke the header
+// detection of the next frame, which got lost.
+TEST_F(AntBmsUartTest, FrameFollowingAnExtraSectionInSameBurst) {
+  receive(bms_, concat({DEVICE_INFO_FRAME, status_16s(5001)}));
+  EXPECT_THAT(rec_.device_models, ElementsAre("16ZM"));
+  ASSERT_EQ(rec_.total_voltages.size(), 1u);
+  EXPECT_NEAR(rec_.total_voltages[0], 50.01f, 0.001f);
+}
+
+TEST_F(AntBmsUartTest, EveryExtraSectionLength) {
+  for (size_t len = 0; len <= 255; len++) {
+    std::vector<uint8_t> extra(len);
+    for (size_t i = 0; i < len; i++)
+      extra[i] = uint8_t(i * 13 + len);
+    UartAntBms bms;
+    FrameRecorder rec(bms);
+    receive(bms, concat({with_extra_section(status_16s(5001), 0x01, extra), status_16s(5002)}));
+    ASSERT_EQ(rec.total_voltages.size(), 2u) << "extra length " << len;
+    EXPECT_NEAR(rec.total_voltages[0], 50.01f, 0.001f);
+    EXPECT_NEAR(rec.total_voltages[1], 50.02f, 0.001f);
+  }
+}
+
+TEST_F(AntBmsUartTest, ExtraSectionFramesAtEveryChunkSize) {
+  const auto stream = concat({DEVICE_INFO_FRAME, SETTINGS_RESP_BLOCK_WITH_EXTRA_SECTION, status_16s(5001),
+                              with_extra_section(status_16s(5002)), DEVICE_INFO_FRAME});
+  for (size_t chunk = 1; chunk <= 64; chunk++) {
+    UartAntBms bms;
+    FrameRecorder rec(bms);
+    receive_chunked(bms, stream, chunk);
+    EXPECT_THAT(rec.device_models, ElementsAre("16ZM", "16ZM")) << "chunk size " << chunk;
+    ASSERT_EQ(rec.total_voltages.size(), 2u) << "chunk size " << chunk;
+    EXPECT_NEAR(rec.total_voltages[1], 50.02f, 0.001f);
+  }
+}
+
+TEST_F(AntBmsUartTest, ExtraSectionCrcErrorDropsFrame) {
+  auto bad = with_extra_section(status_16s(5001));
+  bad[bad.size() - 4] ^= 0x01;
+  receive(bms_, concat({bad, status_16s(5002)}));
+  ASSERT_EQ(rec_.total_voltages.size(), 1u);
+  EXPECT_NEAR(rec_.total_voltages[0], 50.02f, 0.001f);
+}
+
+// Including the extra section marker, the extra length and the extra CRC
+TEST_F(AntBmsUartTest, BitErrorInFrameWithExtraSectionIsRejected) {
+  const auto good = with_extra_section(status_16s(5001));
+  for (size_t pos = 0; pos < good.size(); pos++) {
+    for (uint8_t mask : {0x01, 0x80}) {
+      UartAntBms bms;
+      FrameRecorder rec(bms);
+      auto bad = good;
+      bad[pos] ^= mask;
+      receive(bms, bad);
+      EXPECT_THAT(rec.total_voltages, IsEmpty()) << "byte " << pos << " mask " << int(mask);
+      idle(bms);
+      receive(bms, status_16s(5002));
+      ASSERT_EQ(rec.total_voltages.size(), 1u) << "byte " << pos << " mask " << int(mask);
+      EXPECT_NEAR(rec.total_voltages[0], 50.02f, 0.001f);
+    }
+  }
+}
+
+TEST_F(AntBmsUartTest, TruncatedFrameWithExtraSectionDiscardedByRxTimeout) {
+  const auto first = with_extra_section(status_16s(5001));
+  for (size_t len = 1; len < first.size(); len++) {
+    UartAntBms bms;
+    FrameRecorder rec(bms);
+    receive(bms, std::vector<uint8_t>(first.begin(), first.begin() + len));
+    idle(bms);
+    EXPECT_THAT(bms.rx_buffer_, IsEmpty()) << "truncated at " << len;
+    receive(bms, status_16s(5002));
+    ASSERT_EQ(rec.total_voltages.size(), 1u) << "truncated at " << len;
+    EXPECT_NEAR(rec.total_voltages[0], 50.02f, 0.001f);
+  }
+}
+
+// After the CRC either the end of frame (0xAA 0x55) or an extra section (0xFF) follows. Frames with anything else
+// are dropped.
+TEST_F(AntBmsUartTest, UnknownByteAfterCrcDropsFrame) {
+  auto frame = status_16s(5001);
+  frame.insert(frame.end() - 2, {0x01, 0x02});
+  receive(bms_, frame);
+  EXPECT_THAT(rec_.total_voltages, IsEmpty());
+  idle(bms_);
+  receive(bms_, status_16s(5002));
+  ASSERT_EQ(rec_.total_voltages.size(), 1u);
+  EXPECT_NEAR(rec_.total_voltages[0], 50.02f, 0.001f);
 }
 
 // -- Poll cycles --------------------------------------------------------------

@@ -1,6 +1,4 @@
 #include <gtest/gtest.h>
-#include <algorithm>
-#include <cmath>
 #include "common.h"
 #include "frames_16s_status.h"
 #include "frames_20s_status.h"
@@ -544,95 +542,6 @@ TEST(AntBmsDeviceInfoTest, ShortDeviceInfoFrameIgnored) {
   bms.on_ant_bms_data({0x7E, 0xA1, 0x12});
 
   EXPECT_EQ(model.state, "");
-}
-
-// -- Frame layout with extra section -------------------------------------------
-
-// Appends an extra section (FF 01 00 04 + 4 data bytes + CRC) to a plain frame, as the BMS does for some responses.
-static std::vector<uint8_t> with_extra_section(const std::vector<uint8_t> &plain) {
-  std::vector<uint8_t> frame(plain.begin(), plain.end() - 2);
-  const size_t extra_start = frame.size();
-  frame.insert(frame.end(), {0xFF, 0x01, 0x00, 0x04, 0x32, 0x01, 0x03, 0x00});
-  uint16_t crc = TestableAntBms::crc16(frame.data() + extra_start, frame.size() - extra_start);
-  frame.push_back(crc >> 0);
-  frame.push_back(crc >> 8);
-  frame.insert(frame.end(), {0xAA, 0x55});
-  return frame;
-}
-
-TEST(AntBmsFrameLayoutTest, StatusFrameWithExtraSection) {
-  TestableAntBms bms;
-  sensor::Sensor total, strings;
-  bms.set_total_voltage_sensor(&total);
-  bms.set_battery_strings_sensor(&strings);
-
-  auto frame = with_extra_section(STATUS_FRAME_16S);
-  ASSERT_EQ(frame.size(), STATUS_FRAME_16S.size() + 10);
-  bms.feed(frame);
-
-  EXPECT_NEAR(total.state, 52.84f, 0.01f);
-  EXPECT_FLOAT_EQ(strings.state, 16.0f);
-}
-
-TEST(AntBmsFrameLayoutTest, ExtraSectionWithInvalidCrcIgnored) {
-  TestableAntBms bms;
-  sensor::Sensor total;
-  bms.set_total_voltage_sensor(&total);
-
-  auto frame = with_extra_section(STATUS_FRAME_16S);
-  frame[frame.size() - 4] ^= 0xFF;
-  bms.feed(frame);
-
-  EXPECT_TRUE(std::isnan(total.state));
-}
-
-TEST(AntBmsFrameLayoutTest, InvalidFrameEndIgnored) {
-  TestableAntBms bms;
-  sensor::Sensor total;
-  bms.set_total_voltage_sensor(&total);
-
-  std::vector<uint8_t> frame = STATUS_FRAME_16S;
-  frame[frame.size() - 2] = 0x00;
-  bms.feed(frame);
-
-  EXPECT_TRUE(std::isnan(total.state));
-}
-
-TEST(AntBmsFrameLayoutTest, SettingsBlockWithExtraSection) {
-  TestableAntBms bms;
-  binary_sensor::BinarySensor online;
-  bms.set_online_status_binary_sensor(&online);
-
-  bms.feed(SETTINGS_RESP_BLOCK_WITH_EXTRA_SECTION);
-
-  EXPECT_TRUE(online.state);
-}
-
-// The parser used to stop after the first CRC. The remaining extra section bytes then broke the header
-// detection of the next frame, which got lost.
-TEST(AntBmsFrameLayoutTest, FrameFollowingAnExtraSectionIsParsed) {
-  TestableAntBms bms;
-  sensor::Sensor total;
-  text_sensor::TextSensor model;
-  bms.set_total_voltage_sensor(&total);
-  bms.set_device_model_text_sensor(&model);
-
-  std::vector<uint8_t> stream = DEVICE_INFO_FRAME;
-  stream.insert(stream.end(), STATUS_FRAME_16S.begin(), STATUS_FRAME_16S.end());
-  bms.feed(stream);
-
-  EXPECT_EQ(model.state, "16ZM");
-  EXPECT_NEAR(total.state, 52.84f, 0.01f);
-}
-
-TEST(AntBmsFrameLayoutTest, PlainStatusFrameParsed) {
-  TestableAntBms bms;
-  sensor::Sensor total;
-  bms.set_total_voltage_sensor(&total);
-
-  bms.feed(STATUS_FRAME_16S);
-
-  EXPECT_NEAR(total.state, 52.84f, 0.01f);
 }
 
 // -- Frame builder ------------------------------------------------------------

@@ -151,6 +151,23 @@ inline std::vector<uint8_t> with_total_voltage(std::vector<uint8_t> frame, uint1
   return with_valid_crc(frame);
 }
 
+// Frame with extra section, as some firmware versions append it to device info and settings responses:
+//   ... crc_lo crc_hi 0xFF status 0x00 extra_len extra... extra_crc_lo extra_crc_hi 0xAA 0x55
+// The extra CRC covers the extra section from 0xFF up to the last extra byte.
+inline std::vector<uint8_t> with_extra_section(const std::vector<uint8_t> &plain, uint8_t status = 0x01,
+                                               const std::vector<uint8_t> &extra = {0x32, 0x01, 0x03, 0x00}) {
+  std::vector<uint8_t> frame(plain.begin(), plain.end() - 2);
+  const size_t extra_start = frame.size();
+  frame.insert(frame.end(), {0xFF, status, 0x00, uint8_t(extra.size())});
+  frame.insert(frame.end(), extra.begin(), extra.end());
+  uint16_t crc = modbus_crc16(frame.data() + extra_start, frame.size() - extra_start);
+  frame.push_back(crc >> 0);
+  frame.push_back(crc >> 8);
+  frame.push_back(0xAA);
+  frame.push_back(0x55);
+  return frame;
+}
+
 inline std::vector<uint8_t> concat(std::initializer_list<std::vector<uint8_t>> parts) {
   std::vector<uint8_t> result;
   for (const auto &part : parts)
