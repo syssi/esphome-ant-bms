@@ -12,7 +12,6 @@
 namespace esphome::ant_bms::testing {
 
 using ::testing::ElementsAre;
-using ::testing::ElementsAreArray;
 using ::testing::IsEmpty;
 
 static constexpr float V_16S = 52.84f;
