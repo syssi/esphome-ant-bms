@@ -300,6 +300,26 @@ static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x002E, "PackUndervoltageWarningRecovery", 0.1f, "V"},
     {0x0030, "CellVoltageDifferenceWarning", 0.001f, "V"},
     {0x0032, "CellVoltageDifferenceWarningRecovery", 0.001f, "V"},
+    {0x0038, "BatteryChargeOverTemperatureProtection", 1.0f, "°C"},
+    {0x003A, "BatteryChargeOverTemperatureRecovery", 1.0f, "°C"},
+    {0x003C, "BatteryDischargeOverTemperatureProtection", 1.0f, "°C"},
+    {0x003E, "BatteryDischargeOverTemperatureRecovery", 1.0f, "°C"},
+    {0x0040, "MosfetOverTemperatureProtection", 1.0f, "°C"},
+    {0x0042, "MosfetOverTemperatureRecovery", 1.0f, "°C"},
+    {0x0044, "BatteryChargeUnderTemperatureProtection", 1.0f, "°C"},
+    {0x0046, "BatteryChargeUnderTemperatureRecovery", 1.0f, "°C"},
+    {0x0048, "BatteryDischargeUnderTemperatureProtection", 1.0f, "°C"},
+    {0x004A, "BatteryDischargeUnderTemperatureRecovery", 1.0f, "°C"},
+    {0x004C, "BatteryChargeOverTemperatureWarning", 1.0f, "°C"},
+    {0x004E, "BatteryChargeOverTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x0050, "BatteryDischargeOverTemperatureWarning", 1.0f, "°C"},
+    {0x0052, "BatteryDischargeOverTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x0054, "MosfetOverTemperatureWarning", 1.0f, "°C"},
+    {0x0056, "MosfetOverTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x0058, "BatteryChargeUnderTemperatureWarning", 1.0f, "°C"},
+    {0x005A, "BatteryChargeUnderTemperatureWarningRecovery", 1.0f, "°C"},
+    {0x005C, "BatteryDischargeUnderTemperatureWarning", 1.0f, "°C"},
+    {0x005E, "BatteryDischargeUnderTemperatureWarningRecovery", 1.0f, "°C"},
     {0x0068, "ChargeOvercurrentProtection", 0.1f, "A"},
     {0x006A, "ChargeOvercurrentProtectionDelay", 1.0f, "s"},
     {0x006C, "DischargeOvercurrentProtection", 0.1f, "A"},
@@ -322,17 +342,43 @@ static const SettingsRegister SETTINGS_REGISTERS[] = {
     {0x0096, "BalancingChargingCurrent", 0.1f, "A"},
     {0x0098, "CellType", 1.0f, ""},
     {0x009A, "CellNumber", 1.0f, "S"},
-    {0x009C, "CellInternalResistanceCalibration", 1.0f, "mOhm"},
+    {0x009C, "CellInternalResistanceCalibration", 0.1f, "mOhm"},
     {0x009E, "ShutdownVoltage", 0.001f, "V"},
     {0x00A0, "RequestChargeCurrent", 0.1f, "A"},
-    {0x00A2, "NominalCapacity", 1.0f, "Ah"},
-    {0x00A6, "RemainingCapacity", 1.0f, "Ah"},
-    {0x00AA, "TotalCycleCapacity", 1.0f, "Ah"},
+    {0x00A2, "NominalCapacity", 0.000001f, "Ah"},
+    {0x00A6, "RemainingCapacity", 0.000001f, "Ah"},
+    {0x00AA, "TotalCycleCapacity", 0.000001f, "Ah"},
+    {0x00AE, "CellVoltageAt100PercentSoc", 0.001f, "V"},
+    {0x00B0, "CellVoltageAt90PercentSoc", 0.001f, "V"},
+    {0x00B2, "CellVoltageAt80PercentSoc", 0.001f, "V"},
+    {0x00B4, "CellVoltageAt70PercentSoc", 0.001f, "V"},
+    {0x00B6, "CellVoltageAt60PercentSoc", 0.001f, "V"},
+    {0x00B8, "CellVoltageAt50PercentSoc", 0.001f, "V"},
+    {0x00BA, "CellVoltageAt40PercentSoc", 0.001f, "V"},
+    {0x00BC, "CellVoltageAt30PercentSoc", 0.001f, "V"},
+    {0x00BE, "CellVoltageAt20PercentSoc", 0.001f, "V"},
+    {0x00C0, "CellVoltageAt10PercentSoc", 0.001f, "V"},
+    {0x00C2, "CellVoltageAt0PercentSoc", 0.001f, "V"},
     {0x00C4, "StateOfChargeMethod", 1.0f, ""},
+    {0x012A, "CurrentSensorRange", 0.1f, "A"},
+    {0x012C, "NoCurrentStandbyTime", 1.0f, "s"},
+    {0x0130, "StaticCurrentConsumption", 0.1f, "mA"},
+    {0x0132, "TemperatureSensorMask", 1.0f, ""},
+    {0x0134, "StartCurrent", 1.0f, "A"},
+    {0x0136, "SystemReferenceVoltage", 0.001f, "V"},
+    {0x0138, "PackVoltageConversionParameter", 1.0f, ""},
+    {0x013C, "ForbidDischargeTime", 1.0f, "min"},
+    {0x013E, "ForbidChargeTime", 1.0f, "min"},
+    {0x0140, "AllowDischargeTime", 1.0f, "min"},
+    {0x0142, "AllowChargeTime", 1.0f, "min"},
+    {0x0148, "AutoShutdownTime", 1.0f, "h"},
     {0x017A, "TireLength", 1.0f, "mm"},
     {0x017C, "PulseValue", 1.0f, ""},
     {0x017E, "SecondaryModuleNum", 1.0f, ""},
 };
+
+// The temperature protection and warning thresholds (0x0038 ... 0x005E) are signed
+static bool is_signed_settings_register(uint16_t address) { return address >= 0x0038 && address <= 0x005E; }
 
 void AntBms::loop() {
   const uint32_t now = millis();
@@ -761,7 +807,12 @@ void AntBms::on_settings_data_(const std::vector<uint8_t> &data) {
   for (const auto &p : SETTINGS_REGISTERS) {
     if (p.address != address)
       continue;
-    float value = (data_len == 4 ? ant_get_32bit(6) : ant_get_16bit(6)) * p.scale;
+    uint32_t raw = data_len == 4 ? ant_get_32bit(6) : ant_get_16bit(6);
+    if (raw == (data_len == 4 ? 0xFFFFFFFF : 0xFFFF)) {
+      ESP_LOGI(TAG, "  %s: not configured", p.name);
+      return;
+    }
+    float value = (is_signed_settings_register(address) && data_len != 4) ? (int16_t) raw * p.scale : raw * p.scale;
     ESP_LOGI(TAG, "  %s: %.3f %s", p.name, value, p.unit);
     return;
   }
